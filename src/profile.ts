@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import type { MissionId } from './game/campaign.ts';
 import type { BottleEntry } from './game/economy.ts';
+import { beginExpedition } from './game/expeditions.ts';
+import type { ExpeditionId, ExpeditionTicket } from './game/expeditions.ts';
 import { validateLoadout } from './game/loadout.ts';
 import type { FleetLoadout } from './game/loadout.ts';
-import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
+import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
 import type { Profile, Settings } from './profile-data.ts';
 import { isExhibitBiome } from './render/biomes.ts';
 import type { ExhibitBiome } from './render/biomes.ts';
@@ -33,7 +35,11 @@ function persist(profile: Profile) {
   return true;
 }
 
-export type BattleReward = { ship?: ShipModel; pearls: number };
+export type BattleReward = {
+  ship?: ShipModel;
+  pearls: number;
+  expedition?: 'advanced' | 'completed' | 'retry' | 'stale';
+};
 
 type Store = {
   profile: Profile;
@@ -45,6 +51,8 @@ type Store = {
   setLoadout: (loadout: FleetLoadout) => Promise<void>;
   recordMatch: (won: boolean) => Promise<BattleReward>;
   recordCampaignMatch: (id: MissionId, won: boolean) => Promise<BattleReward>;
+  departExpedition: (id: ExpeditionId) => Promise<ExpeditionTicket | undefined>;
+  recordExpeditionMatch: (ticket: ExpeditionTicket, won: boolean) => Promise<BattleReward>;
   markCampaignSeen: (id: MissionId) => Promise<void>;
   claimCampaignReward: (id: MissionId) => Promise<void>;
   openBottle: () => Promise<BottleEntry | undefined>;
@@ -111,6 +119,18 @@ export const useProfile = create<Store>()((set, get) => {
     }),
     recordMatch: (won) => award((profile) => finishMatch(profile, won)),
     recordCampaignMatch: (id, won) => award((profile) => finishCampaignMatch(profile, id, won)),
+    departExpedition: (id) => transact((profile) => {
+      const expeditions = beginExpedition(profile.expeditions, id);
+      return {
+        next: expeditions === profile.expeditions ? profile : { ...profile, expeditions },
+        result: expeditions.active?.id === id ? expeditions.active : undefined,
+      };
+    }),
+    recordExpeditionMatch: (ticket, won) => transact<BattleReward>((profile) => {
+      const next = finishExpeditionMatch(profile, ticket, won);
+      const expedition = next === profile ? 'stale' : !won ? 'retry' : next.expeditions.active ? 'advanced' : 'completed';
+      return { next, result: { expedition, pearls: next.economy.pearls - profile.economy.pearls } };
+    }),
     markCampaignSeen: (id) => change((profile) => markCampaignSeen(profile, id)),
     claimCampaignReward: (id) => change((profile) => claimCampaignReward(profile, id)),
     openBottle: () => transact((profile) => {

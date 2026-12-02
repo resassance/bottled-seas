@@ -289,6 +289,7 @@ export function Campaign({ progress, unlocked, showReward, onSeen, onStart, onCl
           </div>
           : <p className="campaign-locked"><LockKeyhole size={16} aria-hidden="true" /> Пройдите предыдущую миссию.</p>}
       </article>
+      <a className="button ghost" href="#expeditions"><Compass size={17} aria-hidden="true" /> Морские экспедиции <ArrowRight size={16} aria-hidden="true" /></a>
     </>}
 
     {flow.phase === 'intro' && <Dialogue lines={mission.intro} line={flow.line} action="В бой"

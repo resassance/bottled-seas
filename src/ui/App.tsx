@@ -4,7 +4,8 @@ import {
   Settings2, ShipWheel, Swords, Telescope, Users,
 } from 'lucide-react';
 import { findMission, missionAvailable } from '../game/campaign.ts';
-import type { Mission } from '../game/campaign.ts';
+import { findExpedition } from '../game/expeditions.ts';
+import type { Expedition, ExpeditionId, ExpeditionLeg } from '../game/expeditions.ts';
 import { SHIP_CATALOG } from '../render/catalog.ts';
 import type { ShipModel } from '../render/catalog.ts';
 import { playBottleReveal, primeAudio, startCoastAmbience } from '../render/sound.ts';
@@ -14,6 +15,7 @@ import { Battle } from './Battle.tsx';
 import { BottleWorkshop } from './BottleWorkshop.tsx';
 import { Campaign } from './Campaign.tsx';
 import { Collection } from './Collection.tsx';
+import { ExpeditionMap } from './ExpeditionMap.tsx';
 import { ExhibitView } from './ExhibitView.tsx';
 import { FleetSetup } from './FleetSetup.tsx';
 import { FriendsRoom } from './FriendsRoom.tsx';
@@ -40,6 +42,10 @@ function currentRoute() {
       mission: section === 'battle' ? mission : undefined,
       reward: section === 'reward' ? mission?.id : undefined,
     };
+  }
+  if (hash === 'expeditions') {
+    const expedition = section && id && !extra ? findExpedition(section) : undefined;
+    return { page: 'expeditions' as const, expedition, leg: expedition?.legs.find((leg) => leg.id === id) };
   }
   const page = hash === 'expanded' || hash === 'shipyard' || hash === 'bottles' ? hash
     : NAV.find((page) => page.id === hash)?.id ?? 'workshop';
@@ -110,8 +116,10 @@ export function App() {
   const showReward = route.reward && progress.cleared.includes(route.reward) ? route.reward : undefined;
   const isWorkshop = page === 'workshop';
   const isExpanded = page === 'expanded' || page === 'shipyard';
-  const activeNav = isExpanded || page === 'friends' ? 'battle' : page === 'bottles' ? 'collection' : page;
+  const activeNav = isExpanded || page === 'friends' ? 'battle'
+    : page === 'bottles' ? 'collection' : page === 'expeditions' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
+    : page === 'expeditions' ? route.leg ? ['expeditions', 'Экспедиции'] : ['campaign', 'Кампания']
     : page === 'bottles' ? ['collection', 'Коллекция'] : ['workshop', 'Мастерская'];
 
   return <div className={isWorkshop ? 'app-layout stage-layout' : 'app-layout'}>
@@ -132,6 +140,9 @@ export function App() {
       {page === 'campaign' && !mission && <Campaign key={showReward ?? 'map'} progress={progress} unlocked={unlocked} showReward={showReward}
         onSeen={markSeen} onClaim={claimReward} onInspect={inspect}
         onStart={(id) => { location.hash = `campaign/battle/${id}`; }} />}
+      {page === 'expeditions' && (route.expedition && route.leg
+        ? <VoyageBattle key={route.expedition.id + '/' + route.leg.id} route={route.expedition} leg={route.leg} />
+        : <Expeditions />)}
       {page === 'shipyard' && <Shipyard />}
       {page === 'collection' && <Collection selected={selected} onSelect={setSelected} />}
       {page === 'bottles' && <Bottles onInspect={inspect} />}
@@ -147,8 +158,37 @@ export function App() {
       </a>)}
     </nav>}
 
-    {rules && <Rules expanded={isExpanded} mission={mission} withFriend={page === 'friends'} onClose={() => setRules(false)} />}
+    {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg} withFriend={page === 'friends'} onClose={() => setRules(false)} />}
   </div>;
+}
+
+function Expeditions() {
+  const progress = useProfile((store) => store.profile.expeditions);
+  const depart = useProfile((store) => store.departExpedition);
+  const [pending, setPending] = useState(false);
+
+  async function open(id: ExpeditionId) {
+    const currentHash = location.hash;
+    setPending(true);
+    try {
+      const ticket = await depart(id);
+      const leg = ticket && findExpedition(id)?.legs[ticket.leg];
+      if (leg && location.hash === currentHash) location.hash = `expeditions/${id}/${leg.id}`;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <ExpeditionMap progress={progress} pending={pending} onDepart={(id) => void open(id)} />;
+}
+
+function VoyageBattle({ route, leg }: { route: Expedition; leg: ExpeditionLeg }) {
+  const [ticket] = useState(() => {
+    const active = useProfile.getState().profile.expeditions.active;
+    return active?.id === route.id && route.legs[active.leg]?.id === leg.id ? active : undefined;
+  });
+  if (!ticket) return <Expeditions />;
+  return <Battle expanded={false} expedition={{ leg, ticket }} />;
 }
 
 function Bottles({ onInspect }: { onInspect: (id: ShipModel) => void }) {
@@ -172,8 +212,8 @@ function Shipyard() {
     onCancel={() => { location.hash = 'expanded'; }} />;
 }
 
-function Rules({ expanded, mission, withFriend, onClose }: {
-  expanded: boolean; mission?: Mission; withFriend: boolean; onClose: () => void;
+function Rules({ expanded, scenario, withFriend, onClose }: {
+  expanded: boolean; scenario?: { title: string; size: number }; withFriend: boolean; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -186,12 +226,12 @@ function Rules({ expanded, mission, withFriend, onClose }: {
   return <dialog ref={dialog} className="rules-dialog" aria-labelledby="rules-title"
     onCancel={onClose} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <ShipWheel className="rules-mark" size={26} aria-hidden="true" />
-    <h2 id="rules-title">{mission?.title ?? (withFriend ? 'Бой с другом' : expanded ? 'Расширенный морской бой' : 'Классический морской бой')}</h2>
+    <h2 id="rules-title">{scenario?.title ?? (withFriend ? 'Бой с другом' : expanded ? 'Расширенный морской бой' : 'Классический морской бой')}</h2>
     <ol>
       {withFriend ? <>
         <li>Создайте комнату и отправьте другу код. Матч начнётся, когда оба игрока подтвердят расстановку.</li>
         <li>В классике у каждого 10 кораблей. В расширенном бою выберите по три корабля с одинаковым числом палуб и используйте их способности.</li>
-      </> : mission ? <li>Расставьте флот на поле {mission.size}×{mission.size}. Оставьте между кораблями зазор, в том числе по диагонали.</li>
+      </> : scenario ? <li>Расставьте флот на поле {scenario.size}×{scenario.size}. Оставьте между кораблями зазор, в том числе по диагонали.</li>
         : expanded ? <li>Выберите три корабля общей длиной от шести до восьми клеток. У соперника столько же палуб.</li>
         : <li>Расставьте 10 кораблей на поле 10×10. Между кораблями оставьте зазор, в том числе по диагонали.</li>}
       {expanded && <li>Между кораблями оставьте зазор, в том числе по диагонали. Каждый корабль может применить способность один раз, пока он на плаву.</li>}

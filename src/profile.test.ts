@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
+import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
+import { beginExpedition } from './game/expeditions.ts';
 
 test('a damaged or unsupported save recovers a playable starter profile', () => {
   for (const raw of ['{', '{"version":42}', null]) {
@@ -128,4 +129,31 @@ test('opening a duplicate credits the refund and keeps one exhibit', () => {
   assert.equal(result.entry.refund, 20);
   assert.equal(result.profile.economy.pearls, 20);
   assert.equal(result.profile.unlocked, ready.unlocked);
+});
+
+test('expedition rewards follow the saved route, retry and completion only once per attempt', () => {
+  const old = decodeProfile('{"version":1,"matches":7,"wins":3}');
+  assert.deepEqual(old.expeditions, { serial: 0, completed: {} });
+  const ready = { ...old, expeditions: beginExpedition(old.expeditions, 'shoals') };
+  const first = ready.expeditions.active!;
+  const lost = finishExpeditionMatch(ready, first, false);
+  assert.equal(lost.expeditions.active?.leg, 0);
+  assert.equal(lost.economy.pearls, 20);
+  assert.equal(finishExpeditionMatch(lost, first, true), lost);
+  const won = finishExpeditionMatch(lost, lost.expeditions.active!, true);
+  assert.equal(won.economy.pearls, 70);
+  assert.equal(won.expeditions.active?.leg, 1);
+  const restored = decodeProfile(JSON.stringify(won));
+  const final = restored.expeditions.active!;
+  const finished = finishExpeditionMatch(restored, final, true);
+  assert.equal(finished.economy.pearls, 220);
+  assert.equal(finished.expeditions.active, undefined);
+  assert.equal(finished.expeditions.completed.shoals, 1);
+  assert.equal(finished.matches, 10);
+  assert.equal(finished.wins, 5);
+  assert.deepEqual(finished.unlocked, old.unlocked);
+  assert.equal(finishExpeditionMatch(finished, final, true), finished);
+  const next = beginExpedition(finished.expeditions, 'shoals');
+  assert.ok(next.active!.run > final.run);
+  assert.equal(next.active?.leg, 0);
 });

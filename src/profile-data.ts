@@ -2,6 +2,8 @@ import { findMission, missionAvailable, normalizeCampaign } from './game/campaig
 import type { CampaignProgress, MissionId } from './game/campaign.ts';
 import { creditPearls, drawBottle, normalizeEconomy } from './game/economy.ts';
 import type { Economy } from './game/economy.ts';
+import { findExpedition, normalizeExpeditions, settleExpedition } from './game/expeditions.ts';
+import type { ExpeditionProgress, ExpeditionTicket } from './game/expeditions.ts';
 import { normalizeLoadout } from './game/loadout.ts';
 import type { FleetLoadout } from './game/loadout.ts';
 import { isExhibitBiome } from './render/biomes.ts';
@@ -24,6 +26,7 @@ export type Profile = {
   loadout: FleetLoadout;
   campaign: CampaignProgress;
   economy: Economy;
+  expeditions: ExpeditionProgress;
 };
 
 const STARTER: ShipModel[] = ['rowboat', 'schooner', 'galleon'];
@@ -53,6 +56,7 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
     loadout: normalizeLoadout(null, STARTER),
     campaign: normalizeCampaign(undefined),
     economy: normalizeEconomy(undefined),
+    expeditions: normalizeExpeditions(undefined),
   };
   try {
     const value = record(JSON.parse(raw ?? 'null'));
@@ -77,20 +81,27 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
       biome: isExhibitBiome(value.biome) ? value.biome : base.biome,
       loadout: normalizeLoadout(value.loadout, unlocked), campaign,
       economy: normalizeEconomy(value.economy),
+      expeditions: normalizeExpeditions(value.expeditions),
     };
   } catch {
     return base;
   }
 }
 
-export function finishMatch(profile: Profile, won: boolean): Profile {
-  const prize = won ? DUEL_SHIP_REWARDS.find((id) => !profile.unlocked.includes(id)) : undefined;
+function finishLocalMatch(profile: Profile, won: boolean, bonus = 0): Profile {
   return {
     ...profile,
     matches: profile.matches + 1,
     wins: profile.wins + Number(won),
+    economy: creditPearls(profile.economy, (won ? DUEL_PEARLS.win : DUEL_PEARLS.loss) + bonus),
+  };
+}
+
+export function finishMatch(profile: Profile, won: boolean): Profile {
+  const prize = won ? DUEL_SHIP_REWARDS.find((id) => !profile.unlocked.includes(id)) : undefined;
+  return {
+    ...finishLocalMatch(profile, won),
     unlocked: prize ? [...profile.unlocked, prize] : profile.unlocked,
-    economy: creditPearls(profile.economy, won ? DUEL_PEARLS.win : DUEL_PEARLS.loss),
   };
 }
 
@@ -98,13 +109,19 @@ export function finishCampaignMatch(profile: Profile, id: MissionId, won: boolea
   const { campaign } = profile;
   if (!missionAvailable(campaign, id)) return profile;
   const first = won && !campaign.cleared.includes(id);
-  const pearls = (won ? DUEL_PEARLS.win : DUEL_PEARLS.loss) + (first ? FIRST_MISSION_BONUS : 0);
   return {
-    ...profile,
-    matches: profile.matches + 1,
-    wins: profile.wins + Number(won),
+    ...finishLocalMatch(profile, won, first ? FIRST_MISSION_BONUS : 0),
     campaign: first ? { ...campaign, cleared: [...campaign.cleared, id] } : campaign,
-    economy: creditPearls(profile.economy, pearls),
+  };
+}
+
+export function finishExpeditionMatch(profile: Profile, ticket: ExpeditionTicket, won: boolean): Profile {
+  const expedition = findExpedition(ticket.id);
+  const settled = settleExpedition(profile.expeditions, ticket, won);
+  if (!expedition || !settled) return profile;
+  return {
+    ...finishLocalMatch(profile, won, settled.completed ? expedition.bonus : 0),
+    expeditions: settled.progress,
   };
 }
 
