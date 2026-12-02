@@ -131,6 +131,7 @@ function LobbyEntrance({ inviteCode, connection, busy, error, onCreate, onJoin, 
       </p>
     </form>
     {busy && <p className="friends-busy" role="status">Подключаемся к комнате…</p>}
+    <a className="button ghost" href="#online">Подобрать соперника <ArrowRight size={16} aria-hidden="true" /></a>
   </section>;
 }
 
@@ -152,20 +153,20 @@ function ActiveRoom({ room, connection, busy, error, onLeave, onRetry, children 
     setCopy(await writeClipboard(value) ? { kind } : { kind, manual: value });
   }
 
-  return <section className="friends-active" aria-label="Приватная комната">
+  return <section className="friends-active" aria-label={room.matchmaking ? 'Сетевой матч' : 'Приватная комната'}>
     <header className="friends-masthead">
       <div className="friends-room-top">
         <div className="friends-room-title">
           <p>{mode} · {phases[room.phase]}{room.round > 1 && ` · Раунд ${room.round}`}</p>
-          <h1><span>Код комнаты</span> <code>{room.code}</code></h1>
+          <h1>{room.matchmaking ? 'Сетевой матч' : <><span>Код комнаты</span> <code>{room.code}</code></>}</h1>
         </div>
         <div className="friends-room-actions">
-          <button type="button" className="icon-button" aria-label="Скопировать код" title="Скопировать код" onClick={() => void copyRoom('code')}>
+          {!room.matchmaking && <><button type="button" className="icon-button" aria-label="Скопировать код" title="Скопировать код" onClick={() => void copyRoom('code')}>
             {copy?.kind === 'code' && !copy.manual ? <Check size={19} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
           </button>
           <button type="button" className="icon-button" aria-label="Скопировать приглашение" title="Скопировать приглашение" onClick={() => void copyRoom('link')}>
             {copy?.kind === 'link' && !copy.manual ? <Check size={19} aria-hidden="true" /> : <Link size={18} aria-hidden="true" />}
-          </button>
+          </button></>}
           <button type="button" className="icon-button friends-leave" aria-label="Выйти из комнаты" title="Выйти из комнаты"
             onClick={() => leaveDialog.current?.showModal()} disabled={busy}>
             <LogOut size={18} aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { requestRoom } from '../online/client.ts';
 import type { RoomRequestError } from '../online/client.ts';
 import { roomCode, validRoomCode } from '../online/protocol.ts';
@@ -134,18 +134,22 @@ export function useRoom() {
   function enter(path: string, body: { code: string } | { mode: OnlineMode }) {
     if (credentials) return;
     void perform(async () => {
-      const { code, token, room: view } = await requestRoom<RoomSession>(path, body);
-      const next = { code, token };
-      if (mounted.current) {
-        saveCredentials(next);
-        setRoom(view);
-        setCredentials(next);
-      }
+      acceptSession(await requestRoom<RoomSession>(path, body));
     });
   }
 
+  const acceptSession = useCallback(({ code, token, room: view }: RoomSession) => {
+    if (!mounted.current) return;
+    const next = { code, token };
+    saveCredentials(next);
+    setRoom(view);
+    setCredentials(next);
+    setError(undefined);
+    setConnection('online');
+  }, []);
+
   return {
-    room, connection, busy, error: error?.message, restoring: Boolean(credentials && !room),
+    room, connection, busy, acceptSession, error: error?.message, restoring: Boolean(credentials && !room),
     onCreate: (mode: OnlineMode) => enter('', { mode }),
     onJoin: (code: string) => enter('join', { code: roomCode(code) }),
     onRetry: () => {

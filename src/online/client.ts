@@ -1,4 +1,4 @@
-import type { OnlineMode, RoomCommand, RoomErrorCode } from './protocol.ts';
+import type { MatchmakingPreferences, MatchmakingView, OnlineMode, RoomCommand, RoomErrorCode } from './protocol.ts';
 
 const MESSAGES: Record<RoomErrorCode, string> = {
   bad_request: 'Проверьте код комнаты.',
@@ -25,12 +25,21 @@ export class RoomRequestError extends Error {
 
 type Body = RoomCommand | { mode: OnlineMode } | { code: string };
 
-export async function requestRoom<T>(path: string, body?: Body, token?: string, signal?: AbortSignal, transport = fetch): Promise<T> {
+export function requestRoom<T>(path: string, body?: Body, token?: string, signal?: AbortSignal, transport = fetch): Promise<T> {
+  return request(path ? `/api/rooms/${path}` : '/api/rooms', body, token, signal, transport);
+}
+
+export function requestMatchmaking(token: string, preferences?: MatchmakingPreferences, signal?: AbortSignal, transport = fetch) {
+  return request<MatchmakingView>(preferences ? '/api/matchmaking' : '/api/matchmaking/cancel', preferences ?? {}, token, signal, transport);
+}
+
+async function request<T>(path: string, body: object | undefined, token: string | undefined,
+  signal: AbortSignal | undefined, transport: typeof fetch): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' });
   if (body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
   try {
-    const response = await transport(path ? `/api/rooms/${path}` : '/api/rooms', {
+    const response = await transport(path, {
       method: body ? 'POST' : 'GET', headers, cache: 'no-store', redirect: 'error',
       body: body ? JSON.stringify(body) : undefined, signal: signal ?? AbortSignal.timeout(5000),
     });

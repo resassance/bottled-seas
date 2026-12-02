@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RoomRequestError, requestRoom } from './client.ts';
+import { RoomRequestError, requestMatchmaking, requestRoom } from './client.ts';
 
 test('a room action uses an authenticated same-origin JSON request', async () => {
   const transport: typeof fetch = async (input, options) => {
@@ -12,6 +12,21 @@ test('a room action uses an authenticated same-origin JSON request', async () =>
     return Response.json({ round: 3 });
   };
   assert.deepEqual(await requestRoom('ABC123', { kind: 'rematch', round: 2 }, 'test-token', undefined, transport), { round: 3 });
+});
+
+test('matchmaking search and cancellation use separate authenticated POST routes', async () => {
+  const token = 'a'.repeat(64);
+  const requests: unknown[] = [];
+  const transport: typeof fetch = async (input, options) => {
+    assert.equal(options?.method, 'POST');
+    assert.equal(new Headers(options?.headers).get('authorization'), `Bearer ${token}`);
+    assert.equal(options?.cache, 'no-store');
+    requests.push([input, JSON.parse(String(options?.body))]);
+    return Response.json({ phase: requests.length === 1 ? 'waiting' : 'cancelled' });
+  };
+  assert.deepEqual(await requestMatchmaking(token, { mode: 'expanded', decks: 7 }, undefined, transport), { phase: 'waiting' });
+  assert.deepEqual(await requestMatchmaking(token, undefined, undefined, transport), { phase: 'cancelled' });
+  assert.deepEqual(requests, [['/api/matchmaking', { mode: 'expanded', decks: 7 }], ['/api/matchmaking/cancel', {}]]);
 });
 
 test('wrong server responses and action rejections remain distinguishable', async () => {

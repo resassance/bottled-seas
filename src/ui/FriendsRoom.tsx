@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react';
+import { deckCount } from '../game/loadout.ts';
+import type { RoomSession } from '../online/protocol.ts';
 import { useProfile } from '../profile.ts';
 import { Battle } from './Battle.tsx';
 import { FleetSetup } from './FleetSetup.tsx';
 import { FriendsLobby } from './FriendsLobby.tsx';
+import { MatchmakingLobby } from './MatchmakingLobby.tsx';
+import { useMatchmaking } from './useMatchmaking.ts';
 import { useRoom } from './useRoom.ts';
 
-export function FriendsRoom({ inviteCode }: { inviteCode?: string }) {
-  const { room, send, ...lobby } = useRoom();
+function Search({ decks, onMatch, roomError }: { decks: number; onMatch: (session: RoomSession) => void; roomError?: string }) {
+  const { search, cancel, searchDecks, ...state } = useMatchmaking(onMatch);
+  return <MatchmakingLobby {...state} decks={searchDecks ?? decks} error={state.error ?? (state.status === 'idle' ? roomError : undefined)}
+    onSearch={(mode) => search(mode === 'classic' ? { mode } : { mode, decks })} onCancel={cancel} />;
+}
+
+export function FriendsRoom({ inviteCode, matchmaking }: { inviteCode?: string; matchmaking?: boolean }) {
+  const { room, send, acceptSession, ...lobby } = useRoom();
   const [editingFleet, setEditingFleet] = useState(false);
   const { unlocked, loadout } = useProfile(store => store.profile);
   const setLoadout = useProfile(store => store.setLoadout);
@@ -22,6 +32,10 @@ export function FriendsRoom({ inviteCode }: { inviteCode?: string }) {
   function editFleet(value: boolean) {
     setEditingFleet(value);
     window.scrollTo(0, 0);
+  }
+
+  if (matchmaking && !room && !lobby.restoring && !lobby.busy) {
+    return <Search decks={deckCount(loadout)} onMatch={acceptSession} roomError={lobby.error} />;
   }
 
   return <FriendsLobby {...lobby} room={room} inviteCode={inviteCode} onLeave={() => {

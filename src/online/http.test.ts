@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { createRoomHandler } from './http.ts';
-import type { RoomSession, RoomView } from './protocol.ts';
+import type { MatchmakingView, RoomSession, RoomView } from './protocol.ts';
 
 type Response = { status: number; headers: Record<string, string>; body: string };
 
@@ -79,4 +79,84 @@ test('HTTP rejects cross-origin changes, malformed input and oversized requests'
   assert.equal((await request(handler, 'POST', root, '{"mode":0}')).status, 400);
   assert.equal((await request(handler, 'POST', root + '/join', '{"code":"?"}')).status, 400);
   assert.equal((await request(handler, 'GET', '/')).body, '');
+});
+
+test('matchmaking issues private room credentials only to the paired ticket holders', async () => {
+  const handler = createRoomHandler();
+  const path = '/api/matchmaking';
+  const body = '{"mode":"classic"}';
+  const first = { authorization: 'Bearer ' + 'a'.repeat(64) };
+  const second = { authorization: 'Bearer ' + 'b'.repeat(64) };
+  const waiting = await request(handler, 'POST', path, body, first);
+  assert.equal(waiting.status, 200);
+  assert.deepEqual(JSON.parse(waiting.body), { phase: 'waiting' });
+
+  const paired = await request(handler, 'POST', path, body, second);
+  const polled = await request(handler, 'POST', path, body, first);
+  assert.equal(paired.status, 200);
+  assert.equal(polled.status, 200);
+  assert.equal(paired.headers['cache-control'], 'no-store');
+  const guest = JSON.parse(paired.body) as MatchmakingView;
+  const host = JSON.parse(polled.body) as MatchmakingView;
+  assert.equal(guest.phase, 'matched');
+  assert.equal(host.phase, 'matched');
+  assert.equal(guest.session.code, host.session.code);
+  assert.notEqual(guest.session.token, host.session.token);
+  assert.equal(paired.body.includes(host.session.token), false);
+  assert.equal(polled.body.includes(guest.session.token), false);
+
+  const roomPath = '/api/rooms/' + host.session.code;
+  const room = await request(handler, 'GET', roomPath, undefined, { authorization: 'Bearer ' + host.session.token });
+  assert.equal(room.status, 200);
+  assert.equal((JSON.parse(room.body) as RoomView).phase, 'placement');
+  assert.equal((await request(handler, 'GET', roomPath, undefined, first)).status, 401);
+});
+
+test('matchmaking cancellation prevents a pending ticket from being paired', async () => {
+  const handler = createRoomHandler();
+  const path = '/api/matchmaking';
+  const body = '{"mode":"expanded","decks":7}';
+  const first = { authorization: 'Bearer ' + 'a'.repeat(64) };
+  const second = { authorization: 'Bearer ' + 'b'.repeat(64) };
+  const waiting = await request(handler, 'POST', path, body, first);
+  assert.deepEqual(JSON.parse(waiting.body), { phase: 'waiting' });
+
+  const cancelled = await request(handler, 'POST', path + '/cancel', '{}', first);
+  assert.equal(cancelled.status, 200);
+  assert.deepEqual(JSON.parse(cancelled.body), { phase: 'cancelled' });
+  const latePoll = await request(handler, 'POST', path, body, first);
+  assert.deepEqual(JSON.parse(latePoll.body), { phase: 'cancelled' });
+  const next = await request(handler, 'POST', path, body, second);
+  assert.deepEqual(JSON.parse(next.body), { phase: 'waiting' });
+});
+
+test('matchmaking endpoints enforce method, origin, bearer ticket and JSON input', async () => {
+  const handler = createRoomHandler();
+  const path = '/api/matchmaking';
+  const body = '{"mode":"classic"}';
+  const ticket = { authorization: 'Bearer ' + 'f'.repeat(64) };
+
+  for (const [endpoint, payload] of [[path, body], [path + '/cancel', '{}']]) {
+    const method = await request(handler, 'GET', endpoint);
+    assert.equal(method.status, 405);
+    assert.equal(method.headers.allow, 'POST');
+    const origin = await request(handler, 'POST', endpoint, payload, { ...ticket, origin: 'https://elsewhere.test' });
+    assert.equal(origin.status, 403);
+    assert.equal(origin.headers['access-control-allow-origin'], undefined);
+    assert.equal((await request(handler, 'POST', endpoint, payload)).status, 401);
+    assert.equal((await request(handler, 'POST', endpoint, payload, { authorization: 'Bearer ' + 'A'.repeat(64) })).status, 401);
+    assert.equal((await request(handler, 'POST', endpoint, '{', ticket)).status, 400);
+    assert.equal((await request(handler, 'POST', endpoint, payload, { ...ticket, 'content-type': 'text/plain' })).status, 415);
+    const oversized = await request(handler, 'POST', endpoint, [Buffer.alloc(5000), Buffer.alloc(5000)], ticket);
+    assert.equal(oversized.status, 413);
+    assert.equal(oversized.headers.connection, 'close');
+  }
+
+  for (const invalid of ['{}', '{"mode":"other"}', '{"mode":"classic","decks":7}',
+    '{"mode":"expanded","decks":"7"}', '{"mode":"expanded","decks":7.5}', '{"mode":"expanded","decks":9}']) {
+    assert.equal((await request(handler, 'POST', path, invalid, ticket)).status, 400);
+  }
+  assert.equal((await request(handler, 'POST', path + '/cancel', body, ticket)).status, 400);
+  const unknown = await request(handler, 'POST', path + '/unknown', '{}', ticket);
+  assert.deepEqual(JSON.parse(unknown.body), { error: 'not_found' });
 });

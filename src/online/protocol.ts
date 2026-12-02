@@ -35,11 +35,19 @@ export type RoomView = {
   revision: number;
   self: RoomSeat & { ships?: Ship[]; loadout?: FleetLoadout };
   peer: RoomSeat & { connected: boolean; decks?: number } | null;
+  matchmaking?: { decks?: number };
   battle?: RoomBattle;
 };
 
 export type RoomCredentials = { code: string; token: string };
 export type RoomSession = RoomCredentials & { room: RoomView };
+
+export type MatchmakingPreferences = { mode: 'classic' } | { mode: 'expanded'; decks: number };
+export type MatchmakingView = { phase: 'waiting' } | { phase: 'matched'; session: RoomSession } | { phase: 'cancelled' };
+
+export function validMatchmakingToken(value: string): boolean {
+  return /^[0-9a-f]{64}$/.test(value);
+}
 
 export function roomCode(value: string): string {
   return value.trim().toUpperCase();

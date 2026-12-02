@@ -1,10 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { TLSSocket } from 'node:tls';
-import { roomCode, validRoomCode } from './protocol.ts';
-import type { RoomErrorCode } from './protocol.ts';
+import { createMatchmaking } from './matchmaking.ts';
+import { roomCode, validMatchmakingToken, validRoomCode } from './protocol.ts';
+import type { MatchmakingPreferences, RoomErrorCode } from './protocol.ts';
 import { createRooms, RoomError } from './rooms.ts';
 
 const API = '/api/rooms';
+const MATCHMAKING_API = '/api/matchmaking';
 const MAX_BODY_BYTES = 8 * 1024;
 
 const ERROR_STATUS: Record<RoomErrorCode, number> = {
@@ -78,23 +80,35 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
   throw new BodyError(400);
 }
 
+function matchmakingPreferences(body: Record<string, unknown>): MatchmakingPreferences {
+  const keys = Object.keys(body).length;
+  if (body.mode === 'classic' && keys === 1) return { mode: 'classic' };
+  if (body.mode === 'expanded' && typeof body.decks === 'number' && keys === 2) {
+    return { mode: 'expanded', decks: body.decks };
+  }
+  throw new RoomError('bad_request');
+}
+
 export function createRoomHandler(options: { publicOrigin?: string } = {}) {
   const rooms = createRooms();
+  const matchmaking = createMatchmaking(rooms);
   const publicOrigin = options.publicOrigin && new URL(options.publicOrigin).origin;
 
   async function handle(request: IncomingMessage, response: ServerResponse, path: string) {
     const create = path === API;
     const join = path === API + '/join';
+    const search = path === MATCHMAKING_API;
+    const cancel = path === MATCHMAKING_API + '/cancel';
+    const postOnly = create || join || search || cancel;
     const code = path.slice(API.length + 1);
-    if (!create && !join && !validRoomCode(code)) {
+    if (!postOnly && !(path.startsWith(API + '/') && validRoomCode(code))) {
       reply(response, 404, { error: 'not_found' });
       return;
     }
 
     const { method } = request;
-    const allowed = create || join ? 'POST' : 'GET, POST';
-    if (method !== 'POST' && !(method === 'GET' && !create && !join)) {
-      reply(response, 405, { error: 'bad_request' }, { allow: allowed });
+    if (method !== 'POST' && !(method === 'GET' && !postOnly)) {
+      reply(response, 405, { error: 'bad_request' }, { allow: postOnly ? 'POST' : 'GET, POST' });
       return;
     }
     if (method === 'POST' && !sameOrigin(request, publicOrigin)) {
@@ -115,8 +129,20 @@ export function createRoomHandler(options: { publicOrigin?: string } = {}) {
     }
 
     const token = /^Bearer ([a-z\d_-]{1,128})$/i.exec(request.headers.authorization ?? '')?.[1];
-    if (!token) {
+    if (!token || ((search || cancel) && !validMatchmakingToken(token))) {
       reply(response, 401, { error: 'unauthorized' });
+      return;
+    }
+    if (search) {
+      const preferences = matchmakingPreferences(await readBody(request));
+      reply(response, 200, matchmaking.search(token, preferences));
+      return;
+    }
+    if (cancel) {
+      const body = await readBody(request);
+      if (Object.keys(body).length) throw new RoomError('bad_request');
+      matchmaking.cancel(token);
+      reply(response, 200, { phase: 'cancelled' });
       return;
     }
     const room = method === 'GET'
@@ -127,7 +153,7 @@ export function createRoomHandler(options: { publicOrigin?: string } = {}) {
 
   return (request: IncomingMessage, response: ServerResponse, next: () => void) => {
     const path = request.url?.split('?', 1)[0] ?? '';
-    if (path !== API && !path.startsWith(API + '/')) {
+    if (path !== API && !path.startsWith(API + '/') && path !== MATCHMAKING_API && !path.startsWith(MATCHMAKING_API + '/')) {
       next();
       return;
     }

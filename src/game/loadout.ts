@@ -53,7 +53,7 @@ export function fleetLengths(loadout: Pick<FleetLoadout, 'ships'>): number[] {
   return loadout.ships.map((ship) => lengths.get(ship)!);
 }
 
-function deckCount(loadout: Pick<FleetLoadout, 'ships'>): number {
+export function deckCount(loadout: Pick<FleetLoadout, 'ships'>): number {
   return fleetLengths(loadout).reduce((sum, length) => sum + length, 0);
 }
 

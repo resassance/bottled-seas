@@ -33,6 +33,7 @@ const NAV = [
 
 function currentRoute() {
   const [hash, section, id, extra] = location.hash.slice(1).split('/');
+  if (hash === 'online') return { page: 'online' as const };
   if (hash === 'friends') {
     const code = roomCode(section ?? '');
     return { page: 'friends' as const, inviteCode: !id && validRoomCode(code) ? code : undefined };
@@ -122,7 +123,8 @@ export function App() {
   const showReward = route.reward && progress.cleared.includes(route.reward) ? route.reward : undefined;
   const isWorkshop = page === 'workshop';
   const isExpanded = page === 'expanded' || page === 'shipyard';
-  const activeNav = isExpanded || page === 'friends' ? 'battle'
+  const network = page === 'friends' || page === 'online' ? page : undefined;
+  const activeNav = isExpanded || network ? 'battle'
     : page === 'bottles' ? 'collection' : page === 'expeditions' || page === 'events' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
     : page === 'expeditions' ? route.leg ? ['expeditions', 'Экспедиции'] : ['campaign', 'Кампания']
@@ -143,7 +145,7 @@ export function App() {
       {isWorkshop && <Workshop inspect={inspect} openRules={() => setRules(true)} />}
       {(page === 'battle' || page === 'expanded' || mission) && <Battle key={mission?.id ?? page} expanded={isExpanded} mission={mission}
         onCollection={() => { location.hash = 'collection'; }} />}
-      {page === 'friends' && <FriendsRoom inviteCode={route.inviteCode} />}
+      {network && <FriendsRoom inviteCode={route.inviteCode} matchmaking={network === 'online'} />}
       {page === 'campaign' && !mission && <Campaign key={showReward ?? 'map'} progress={progress} unlocked={unlocked} showReward={showReward}
         onSeen={markSeen} onClaim={claimReward} onInspect={inspect}
         onStart={(id) => { location.hash = `campaign/battle/${id}`; }} />}
@@ -171,7 +173,7 @@ export function App() {
     </nav>}
 
     {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg ?? route.event}
-      alternateTurns={Boolean(route.event)} withFriend={page === 'friends'} onClose={() => setRules(false)} />}
+      alternateTurns={Boolean(route.event)} network={network} onClose={() => setRules(false)} />}
   </div>;
 }
 
@@ -225,9 +227,9 @@ function Shipyard() {
     onCancel={() => { location.hash = 'expanded'; }} />;
 }
 
-function Rules({ expanded, scenario, alternateTurns, withFriend, onClose }: {
+function Rules({ expanded, scenario, alternateTurns, network, onClose }: {
   expanded: boolean; scenario?: { title: string; size: number }; alternateTurns: boolean;
-  withFriend: boolean; onClose: () => void;
+  network?: 'friends' | 'online'; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -240,10 +242,12 @@ function Rules({ expanded, scenario, alternateTurns, withFriend, onClose }: {
   return <dialog ref={dialog} className="rules-dialog" aria-labelledby="rules-title"
     onCancel={onClose} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <ShipWheel className="rules-mark" size={26} aria-hidden="true" />
-    <h2 id="rules-title">{scenario?.title ?? (withFriend ? 'Бой с другом' : expanded ? 'Расширенный морской бой' : 'Классический морской бой')}</h2>
+    <h2 id="rules-title">{scenario?.title ?? (network === 'friends' ? 'Бой с другом' : network === 'online' ? 'Сетевой бой'
+      : expanded ? 'Расширенный морской бой' : 'Классический морской бой')}</h2>
     <ol>
-      {withFriend ? <>
-        <li>Создайте комнату и отправьте другу код. Матч начнётся, когда оба игрока подтвердят расстановку.</li>
+      {network ? <>
+        <li>{network === 'friends' ? 'Создайте комнату и отправьте другу код.' : 'Выберите правила и начните поиск соперника.'}
+          {' '}Матч начнётся, когда оба игрока подтвердят расстановку.</li>
         <li>В классике у каждого 10 кораблей. В расширенном бою выберите по три корабля с одинаковым числом палуб и используйте их способности.</li>
       </> : scenario ? <li>Расставьте флот на поле {scenario.size}×{scenario.size}. Оставьте между кораблями зазор, в том числе по диагонали.</li>
         : expanded ? <li>Выберите три корабля общей длиной от шести до восьми клеток. У соперника столько же палуб.</li>

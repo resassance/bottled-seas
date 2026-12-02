@@ -1,9 +1,9 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { FLEET, canPlace, createFleetMatch, fire, isSunk, type Cell, type Match, type Ship, type Shot, type Side } from '../game/classic.ts';
 import { applyExpandedAction, createExpandedMatch, type ExpandedAction, type ExpandedEvent, type ExpandedMatch } from '../game/expanded.ts';
-import { fleetLengths, validateLoadout, type FleetLoadout } from '../game/loadout.ts';
+import { FLEET_MAX_DECKS, FLEET_MIN_DECKS, fleetLengths, validateLoadout, type FleetLoadout } from '../game/loadout.ts';
 import type { ShipModel } from '../render/catalog.ts';
-import { roomCode, validRoomCode, type OnlineMode, type RoomBattle, type RoomErrorCode, type RoomPhase, type RoomSession, type RoomView } from './protocol.ts';
+import { roomCode, validRoomCode, type MatchmakingPreferences, type OnlineMode, type RoomBattle, type RoomErrorCode, type RoomPhase, type RoomSession, type RoomView } from './protocol.ts';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PRESENCE_MS = 8_000;
@@ -21,6 +21,7 @@ type Room = {
   seats: { player: Seat; enemy?: Seat };
   touchedAt: number;
   game?: Game;
+  matchmaking?: RoomView['matchmaking'];
   closed: boolean;
 };
 
@@ -48,6 +49,16 @@ function record(value: unknown): Record<string, unknown> | undefined {
 
 function integer(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value);
+}
+
+export function readMatchmakingPreferences(value: unknown): MatchmakingPreferences {
+  const preferences = record(value);
+  if (preferences?.mode === 'classic') return { mode: 'classic' };
+  if (preferences?.mode === 'expanded' && integer(preferences.decks)
+    && preferences.decks >= FLEET_MIN_DECKS && preferences.decks <= FLEET_MAX_DECKS) {
+    return { mode: 'expanded', decks: preferences.decks };
+  }
+  throw new RoomError('bad_request');
 }
 
 function readCell(value: unknown): Cell | undefined {
@@ -191,6 +202,7 @@ function snapshot(room: Room, viewer: Side, now: number): RoomView {
   const { code, mode, revision, round } = room;
   return structuredClone({
     code, mode, revision, round, phase: phase(room),
+    ...(room.matchmaking ? { matchmaking: room.matchmaking } : {}),
     self: {
       ready: Boolean(own.ready), rematch: own.rematch,
       ...(own.ready ? { ships: own.ready.ships } : {}),
@@ -238,6 +250,9 @@ function accept(room: Room, side: Side, data: unknown, now: number) {
     case 'ready': {
       if (room.game) throw new RoomError('conflict');
       const ready = readReady(room.mode, input);
+      if (room.matchmaking?.decks !== undefined && ready.decks !== room.matchmaking.decks) {
+        throw new RoomError('deck_mismatch');
+      }
       if (peer?.ready) room.game = startGame(room, side, ready, peer.ready);
       seat.ready = ready;
       break;
@@ -295,21 +310,36 @@ export function createRooms({ now = Date.now }: { now?: () => number } = {}) {
     room.touchedAt = time;
   }
 
+  function createRoom(mode: OnlineMode, time: number, matchmaking?: RoomView['matchmaking']): Room {
+    prune(time);
+    if (rooms.size >= MAX_ROOMS) throw new RoomError('capacity');
+    let code: string;
+    do {
+      code = Array.from({ length: 6 }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join('');
+    } while (rooms.has(code));
+    const seats: Room['seats'] = { player: newSeat(time) };
+    if (matchmaking) {
+      do {
+        seats.enemy = newSeat(time);
+      } while (seats.enemy.token === seats.player.token);
+    }
+    const room = { code, mode, round: 1, revision: 0, seats, touchedAt: time, matchmaking, closed: false };
+    rooms.set(code, room);
+    return room;
+  }
+
   return {
     create(mode: OnlineMode): RoomSession {
       if (mode !== 'classic' && mode !== 'expanded') throw new RoomError('bad_request');
       const time = now();
-      prune(time);
-      if (rooms.size >= MAX_ROOMS) throw new RoomError('capacity');
-      let code: string;
-      do {
-        code = Array.from({ length: 6 }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join('');
-      } while (rooms.has(code));
-      const room: Room = {
-        code, mode, round: 1, revision: 0, seats: { player: newSeat(time) }, touchedAt: time, closed: false,
-      };
-      rooms.set(code, room);
-      return session(room, 'player', time);
+      return session(createRoom(mode, time), 'player', time);
+    },
+    createMatched(input: MatchmakingPreferences): [RoomSession, RoomSession] {
+      const preferences = readMatchmakingPreferences(input);
+      const time = now();
+      const matchmaking = preferences.mode === 'expanded' ? { decks: preferences.decks } : {};
+      const room = createRoom(preferences.mode, time, matchmaking);
+      return [session(room, 'player', time), session(room, 'enemy', time)];
     },
     join(code: string): RoomSession {
       const time = now();

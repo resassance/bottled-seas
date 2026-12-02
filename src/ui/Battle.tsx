@@ -384,7 +384,10 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
   const unlock = SHIP_CATALOG.find(ship => ship.id === reward?.ship);
   const pendingReward = mission && winner === 'player' && !claimed;
   const totalDecks = fleet.reduce((sum, length) => sum + length, 0);
-  const deckMismatch = expanded && online?.room.peer?.decks !== undefined && online.room.peer.decks !== totalDecks;
+  const matchmaking = online?.room.matchmaking;
+  const requiredDecks = matchmaking?.decks ?? online?.room.peer?.decks;
+  const deckMismatch = expanded && requiredDecks !== undefined && requiredDecks !== totalDecks;
+  const onlineOpponent = matchmaking ? 'Соперник' : 'Друг';
   const enemyTotal = online ? fleet.length : enemyBoard.ships.length;
   const enemyRemaining = online ? enemyTotal - enemyBoard.ships.length : countRemaining(enemyBoard);
 
@@ -524,7 +527,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
         <div>
           <h1 id="battle-title">{online ? 'Расстановка' : scenario?.title ?? (expanded ? 'Расширенный бой' : 'Морской бой')}</h1>
           {scenario ? <p>{scenario.location} · {size}×{size} · {scenario.opponent}</p>
-            : !match && <p>{online ? (isReady ? 'Флот готов. Ждём друга.' : 'Расставьте флот и подтвердите готовность.')
+            : !match && <p>{online ? (isReady ? `Флот готов. Ждём ${matchmaking ? 'соперника' : 'друга'}.` : 'Расставьте флот и подтвердите готовность.')
               : expanded ? 'Расставьте три корабля и используйте их способности.' : 'Расставьте 10 кораблей для дуэли с ботом.'}</p>}
         </div>
         <span className="battle-heading-rose" aria-hidden="true"><Compass size={23} strokeWidth={1.2} /></span>
@@ -535,7 +538,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
       {!online && !scenario && !match && <nav className="battle-modes" aria-label="Режим морского боя">
         <a href="#battle" aria-current={expanded ? undefined : 'page'}>Классика</a>
         <a href="#expanded" aria-current={expanded ? 'page' : undefined}>Расширенный</a>
-        <a href="#friends">С другом</a>
+        <a href="#online">Сетевой бой</a>
       </nav>}
       {expanded && !match && <div className="battle-refit">
         <span><strong>{totalDecks} палуб</strong><small>{EQUIPMENT_INFO[loadout.equipment].name}</small></span>
@@ -544,7 +547,8 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
         </button> : <a href="#shipyard" className="button ghost"><Wrench size={16} aria-hidden="true" /> Верфь</a>}
       </div>}
       {!match && deckMismatch && <p className="online-deck-note" role="status">
-        У друга {online?.room.peer?.decks} палуб. Подберите на верфи флот с таким же числом палуб.
+        {matchmaking ? `Для этого матча нужно ${requiredDecks} палуб.` : `У друга ${requiredDecks} палуб.`}{' '}
+        Подберите на верфи флот с таким же числом палуб.
       </p>}
 
       {match && <div className="battle-status" role="status" data-turn={winner ? 'finished' : match.turn}>
@@ -552,7 +556,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
         <strong id={online ? 'battle-title' : undefined}>{status}</strong>
         <span>{paused && !winner ? 'Матч продолжится после подключения обоих игроков.'
           : lastEntry ? ('shot' in lastEntry
-          ? `${lastEntry.side === 'player' ? 'Вы' : online ? 'Друг' : collectionEvent?.opponent ?? 'Бот'} · ${coordinate(lastEntry.shot.cell)} · ${SHOT_NAMES[lastEntry.shot.result]}`
+          ? `${lastEntry.side === 'player' ? 'Вы' : online ? onlineOpponent : collectionEvent?.opponent ?? 'Бот'} · ${coordinate(lastEntry.shot.cell)} · ${SHOT_NAMES[lastEntry.shot.result]}`
           : lastEntry.message)
           : playerVisible ? 'Для выстрела откройте вражеские воды.' : mission?.tutorialHint ?? 'Выберите клетку.'}</span>
       </div>}
@@ -636,12 +640,12 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
               : online ? <button type="button" className="button primary"
               disabled={!canSend || online.room.self.rematch}
               onClick={() => online.send({ kind: 'rematch', round: online.room.round })}>
-              <RotateCcw size={17} aria-hidden="true" /> {online.room.self.rematch ? 'Ждём согласия друга' : 'Предложить реванш'}
+              <RotateCcw size={17} aria-hidden="true" /> {online.room.self.rematch ? `Ждём согласия ${matchmaking ? 'соперника' : 'друга'}` : 'Предложить реванш'}
             </button> : <button type="button" className={mission ? 'button ghost' : 'button primary'} onClick={replay}>
               <RotateCcw size={17} aria-hidden="true" /> {mission || collectionEvent ? 'Повторить бой' : 'Новая дуэль'}
             </button>}
             {collectionEvent && <a className="button ghost" href="#events">К событию <ArrowRight size={17} aria-hidden="true" /></a>}
-            {online?.room.peer?.rematch && !online.room.self.rematch && <p role="status">Друг предлагает реванш.</p>}
+            {online?.room.peer?.rematch && !online.room.self.rematch && <p role="status">{onlineOpponent} предлагает реванш.</p>}
             {unlock && <button type="button" className="button ghost" onClick={onCollection}>В коллекцию <ArrowRight size={17} aria-hidden="true" /></button>}
           </section>}
           <ShotLog log={log} />
