@@ -1,0 +1,144 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { TLSSocket } from 'node:tls';
+import { roomCode, validRoomCode } from './protocol.ts';
+import type { RoomErrorCode } from './protocol.ts';
+import { createRooms, RoomError } from './rooms.ts';
+
+const API = '/api/rooms';
+const MAX_BODY_BYTES = 8 * 1024;
+
+const ERROR_STATUS: Record<RoomErrorCode, number> = {
+  bad_request: 400,
+  not_found: 404,
+  full: 409,
+  unauthorized: 401,
+  conflict: 409,
+  invalid_fleet: 422,
+  deck_mismatch: 422,
+  peer_offline: 409,
+  invalid_action: 422,
+  capacity: 503,
+  unavailable: 503,
+};
+
+class BodyError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super('Invalid request body');
+    this.status = status;
+  }
+}
+
+function reply(response: ServerResponse, status: number, value: unknown, headers: Record<string, string> = {}) {
+  if (response.destroyed || response.writableEnded) return;
+  const body = JSON.stringify(value);
+  response.writeHead(status, {
+    'cache-control': 'no-store',
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': String(Buffer.byteLength(body)),
+    'x-content-type-options': 'nosniff',
+    ...headers,
+  });
+  response.end(body);
+}
+
+function sameOrigin(request: IncomingMessage, publicOrigin?: string): boolean {
+  const { origin, host } = request.headers;
+  if (!origin) return true;
+  const scheme = (request.socket as TLSSocket | undefined)?.encrypted ? 'https' : 'http';
+  try {
+    return origin === (publicOrigin ?? new URL(`${scheme}://${host}`).origin);
+  } catch {
+    return false;
+  }
+}
+
+async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+  if (Number(request.headers['content-length']) > MAX_BODY_BYTES) throw new BodyError(413);
+  const contentType = request.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase();
+  if (contentType !== 'application/json') throw new BodyError(415);
+
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > MAX_BODY_BYTES) throw new BodyError(413);
+    chunks.push(buffer);
+  }
+
+  const body = Buffer.concat(chunks).toString('utf8');
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+  } catch {
+    throw new BodyError(400);
+  }
+  throw new BodyError(400);
+}
+
+export function createRoomHandler(options: { publicOrigin?: string } = {}) {
+  const rooms = createRooms();
+  const publicOrigin = options.publicOrigin && new URL(options.publicOrigin).origin;
+
+  async function handle(request: IncomingMessage, response: ServerResponse, path: string) {
+    const create = path === API;
+    const join = path === API + '/join';
+    const code = path.slice(API.length + 1);
+    if (!create && !join && !validRoomCode(code)) {
+      reply(response, 404, { error: 'not_found' });
+      return;
+    }
+
+    const { method } = request;
+    const allowed = create || join ? 'POST' : 'GET, POST';
+    if (method !== 'POST' && !(method === 'GET' && !create && !join)) {
+      reply(response, 405, { error: 'bad_request' }, { allow: allowed });
+      return;
+    }
+    if (method === 'POST' && !sameOrigin(request, publicOrigin)) {
+      reply(response, 403, { error: 'unauthorized' });
+      return;
+    }
+
+    if (create || join) {
+      const body = await readBody(request);
+      if (create && (body.mode === 'classic' || body.mode === 'expanded')) {
+        reply(response, 201, rooms.create(body.mode));
+      } else if (join && typeof body.code === 'string' && validRoomCode(roomCode(body.code))) {
+        reply(response, 200, rooms.join(roomCode(body.code)));
+      } else {
+        reply(response, 400, { error: 'bad_request' });
+      }
+      return;
+    }
+
+    const token = /^Bearer ([a-z\d_-]{1,128})$/i.exec(request.headers.authorization ?? '')?.[1];
+    if (!token) {
+      reply(response, 401, { error: 'unauthorized' });
+      return;
+    }
+    const room = method === 'GET'
+      ? rooms.read(code, token)
+      : rooms.command(code, token, await readBody(request));
+    reply(response, 200, room);
+  }
+
+  return (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    const path = request.url?.split('?', 1)[0] ?? '';
+    if (path !== API && !path.startsWith(API + '/')) {
+      next();
+      return;
+    }
+    void handle(request, response, path).catch((error: unknown) => {
+      if (error instanceof RoomError) {
+        reply(response, ERROR_STATUS[error.code], { error: error.code });
+      } else if (error instanceof BodyError) {
+        reply(response, error.status, { error: 'bad_request' }, error.status === 413 ? { connection: 'close' } : undefined);
+      } else {
+        reply(response, 500, { error: 'unavailable' });
+      }
+    });
+  };
+}

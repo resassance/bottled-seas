@@ -1,0 +1,194 @@
+.bottle-workshop { display: grid; min-width: 0; gap: 11px; }
+.bottle-heading { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.bottle-heading h1 { color: #205651; font-size: clamp(32px, 8.6vw, 46px); line-height: 1.05; }
+.bottle-heading h1:focus, .bottle-result h2:focus { outline: none; }
+.bottle-balance {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  color: #275f56;
+  border: 1px solid #9ab497;
+  border-radius: 4px;
+  background: linear-gradient(150deg, #fbf8dd, #dfead3);
+  box-shadow: inset 0 1px #fffcf1, 0 2px 3px #4f78572b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.bottle-balance svg { color: #457d6a; }
+.bottle-balance strong { font: 750 16px/1.15 ui-monospace, monospace; }
+.bottle-panel, .bottle-details {
+  min-width: 0;
+  border: 1px solid #b69f75;
+  border-radius: 6px;
+  background: linear-gradient(155deg, #fff9e9, #f6e9cb);
+  box-shadow: inset 0 1px #fffcf2, 0 4px 9px #6a754632;
+}
+.bottle-panel { overflow: hidden; }
+.bottle-table {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.63;
+  overflow: hidden;
+  border-bottom: 1px solid #8f784f;
+  background: linear-gradient(162deg, #2c776a, #8dc8a4 48%, #459484 76%);
+}
+.bottle-table::after { position: absolute; inset: 5px; z-index: 6; border: 1px solid #fff8d292; border-radius: 3px; content: ''; }
+.bottle-table-window {
+  position: absolute;
+  top: -12%;
+  left: 16%;
+  width: 63%;
+  height: 62%;
+  border: 3px solid #4d7e65;
+  border-radius: 14% 14% 3% 3% / 31% 31% 4% 4%;
+  background: repeating-linear-gradient(180deg, #e3fbc900 0 8px, #fff9d648 8px 9px, #e3fbc900 9px 13px) 0 100% / 100% 31% no-repeat,
+    linear-gradient(180deg, #add9de, #f6edc7 61%, #71bfb7 62%, #d6edc2);
+  box-shadow: inset 0 0 0 2px #d8efd693, 0 3px 0 3px #3d7055a6;
+}
+.bottle-table-window::before, .bottle-table-window::after { position: absolute; content: ''; background: #79a58a; box-shadow: 1px 0 #effce99c; }
+.bottle-table-window::before { top: 0; left: 49%; bottom: 0; width: 3px; }
+.bottle-table-window::after { left: 0; right: 0; top: 54%; height: 3px; }
+.bottle-desk {
+  position: absolute;
+  z-index: 1;
+  left: -5%;
+  bottom: -18%;
+  width: 110%;
+  height: 72%;
+  transform: rotate(-3deg);
+  background: repeating-linear-gradient(4deg, transparent 0 15px, #f5dca538 15px 16px, #98633b42 16px 18px, transparent 18px 30px),
+    repeating-linear-gradient(0deg, #dcac68 0 19px, #c18e51 19px 20px, #a57447 20px 22px, #e5b879 23px 27px);
+  border-top: 1px solid #dcb483;
+  box-shadow: 0 -5px 16px #39715746;
+}
+.bottle-chart {
+  position: absolute;
+  z-index: 2;
+  bottom: 8%;
+  left: 15%;
+  width: 29%;
+  height: 24%;
+  transform: rotate(-12deg) skewX(-15deg);
+  border: 1px solid #b8905c;
+  background: repeating-linear-gradient(90deg, #a07b5024 0 1px, transparent 1px 14%), repeating-linear-gradient(0deg, #a07b5024 0 1px, transparent 1px 20%), #f1d89e;
+  box-shadow: 0 4px 2px #8d613e6d, inset 0 0 0 2px #ffeac0;
+}
+.bottle-chart::before, .bottle-chart::after { position: absolute; content: ''; background: #9ea369; }
+.bottle-chart::before { top: 32%; left: 21%; width: 18%; height: 26%; border-radius: 60% 17% 66% 40%; }
+.bottle-chart::after { right: 16%; top: 42%; width: 29%; height: 35%; border-radius: 30% 63% 25% 46%; }
+.bottle-compass {
+  position: absolute;
+  z-index: 2;
+  bottom: 11%;
+  right: 11%;
+  display: grid;
+  place-items: center;
+  width: 14%;
+  aspect-ratio: 1.56;
+  transform: rotate(13deg);
+  border: 2px solid #a77a46;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #ebdaa9 56%, #bc965f 59% 65%, #f2d69b 67%);
+  box-shadow: 0 4px #866044, 0 6px 6px #947243a8, inset 0 -1px 2px #9d7751;
+}
+.bottle-compass i { width: 50%; height: 26%; transform: rotate(-26deg); clip-path: polygon(0 48%, 50% 0, 100% 52%, 50% 100%); background: linear-gradient(90deg, #a65d48 50%, #4b8580 50%); }
+.bottle-shell { position: absolute; z-index: 3; right: 5%; top: 47%; color: #fbe7c2; transform: rotate(14deg); filter: drop-shadow(1px 2px 0 #82644580); }
+.bottle-stand {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 26%;
+  width: 61%;
+  height: 13%;
+  transform: translateX(-50%);
+  border: 1px solid #785a3a;
+  border-radius: 10% 10% 7% 7% / 42% 42% 20% 20%;
+  background: linear-gradient(180deg, #a8764c 0 38%, #b78c57 40% 52%, #795236 54% 77%, #62422e 78%);
+  box-shadow: 2px 6px 14px #64492e70, inset 0 2px #d8ad76;
+}
+.bottle-stand::after { position: absolute; left: 39%; bottom: 19%; width: 22%; height: 27%; border: 1px solid #6e4f37; border-radius: 2px; background: linear-gradient(#d8b173, #b38c56); content: ''; }
+.bottle-display {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 34%;
+  width: 77%;
+  height: 42%;
+  transform: translateX(-50%);
+  filter: drop-shadow(1px 4px 3px #315b5172);
+}
+.bottle-glass {
+  position: absolute;
+  inset: 0 21% 0 1%;
+  display: grid;
+  place-items: center;
+  border: 1px solid #5e9e8e;
+  border-radius: 17% 39% 42% 17% / 33% 45% 46% 34%;
+  background: radial-gradient(ellipse at 46% 42%, #fff1afaa, #e2f3c36b 36%, transparent 59%), linear-gradient(173deg, #e9fae0b5, #7abeb59a 61%, #5e9b8285 64%, #529f939c);
+  box-shadow: inset 0 3px 0 #e9fcdfba, inset 0 -5px 7px #397c7285, inset 4px 0 #c7ecd271;
+}
+.bottle-glass::before { position: absolute; top: 19%; right: 17%; width: 73%; height: 7%; border-radius: 50%; background: #fdffe0ae; box-shadow: 0 0 9px #efffd3a1; content: ''; }
+.bottle-seal {
+  display: grid;
+  width: clamp(36px, 11vw, 48px);
+  aspect-ratio: 1;
+  place-items: center;
+  transform: rotate(-9deg);
+  border: 1px solid #ab7948;
+  border-radius: 48% 52% 46% 54%;
+  color: #89623b;
+  background: radial-gradient(circle, #ebd095, #d9aa68);
+  box-shadow: inset 0 0 0 3px #f7e3b1a1, 0 2px 3px #64847457;
+}
+.bottle-neck, .bottle-cork { position: absolute; top: 32%; height: 35%; border-radius: 0 14% 14% 0; }
+.bottle-neck { right: 9%; width: 19%; border: 1px solid #6ca694; background: linear-gradient(174deg, #e4f4cfbb, #8ac5ad79 41%, #529e8db8); box-shadow: inset 0 2px #effbd9cf; }
+.bottle-cork { right: 1%; width: 12%; height: 32%; top: 33.5%; border: 1px solid #9d724e; background: linear-gradient(90deg, #cf9f65 0 50%, #be905d 52% 83%, #a8764b 84% 100%); box-shadow: inset 0 1px #ebc784; }
+.bottle-station-controls, .bottle-result-copy { display: grid; gap: 8px; padding: 11px; }
+.bottle-guarantee { display: flex; align-items: center; gap: 6px; color: #3c6555; font-size: 12px; line-height: 1.35; }
+.bottle-guarantee svg { flex-shrink: 0; color: #9a6f45; }
+.bottle-open { justify-content: space-between; }
+.bottle-open[aria-disabled="true"] { cursor: wait; opacity: .72; }
+.bottle-price { display: inline-flex; align-items: center; gap: 4px; padding-left: 9px; border-left: 1px solid #ae875274; font: 750 14px/1 ui-monospace, monospace; }
+.bottle-shortfall, .bottle-error { color: #775538; font-size: 11px; line-height: 1.35; }
+.bottle-error { color: #963f30; }
+.bottle-details summary { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 10px; color: #35675b; font-size: 13px; font-weight: 700; cursor: pointer; list-style: none; }
+.bottle-details summary::-webkit-details-marker { display: none; }
+.bottle-details summary svg { flex-shrink: 0; }
+.bottle-disclosure { margin-left: auto; }
+.bottle-details[open] .bottle-disclosure { transform: rotate(180deg); }
+.bottle-details-body { display: grid; gap: 7px; padding: 1px 10px 9px; }
+.bottle-details-body p, .bottle-odds caption { color: #546859; font-size: 11px; line-height: 1.35; }
+.bottle-odds { width: 100%; border-collapse: collapse; font-size: 12px; }
+.bottle-odds caption { padding-block: 1px 6px; text-align: left; }
+.bottle-odds th, .bottle-odds td { padding: 4px 2px; border-bottom: 1px solid #b9b09265; text-align: right; }
+.bottle-odds th:first-child { text-align: left; }
+.bottle-odds thead { color: #426b5a; font-size: 11px; }
+.bottle-earn { display: grid; gap: 4px; margin: 0; font-size: 12px; }
+.bottle-earn > div { display: flex; justify-content: space-between; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid #b9b09265; }
+.bottle-earn dd { color: #316a56; font-weight: 700; margin: 0; }
+.bottle-result { border-color: var(--bottle-rarity); }
+.bottle-result .museum-exhibit { aspect-ratio: 1.42; }
+.bottle-result-tags { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; color: #5e6756; font-size: 10px; font-weight: 700; }
+.bottle-rarity { display: inline-flex; align-items: center; gap: 4px; color: var(--bottle-rarity); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.bottle-result-guarantee { padding: 2px 4px; border: 1px solid #b7a37b; border-radius: 3px; color: #795c39; background: #faeac0; }
+.bottle-result h2 { color: #28594f; font-size: clamp(23px, 6.1vw, 32px); line-height: 1.08; }
+.bottle-result-copy > p { color: #52675a; font-size: 13px; line-height: 1.35; }
+.bottle-result-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bottle-result-actions .button { flex: 1 1 132px; }
+.bottle-history { display: grid; gap: 6px; margin-top: 3px; }
+.bottle-history h2 { display: flex; align-items: center; gap: 7px; color: #2c6256; font-size: clamp(20px, 5.4vw, 26px); line-height: 1.15; }
+.bottle-empty { color: #527367; font-size: 12px; }
+.bottle-history-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.bottle-history-entry { display: grid; width: 100%; min-height: 50px; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 4px 6px; text-align: left; border: 1px solid #adc3aa; border-radius: 4px; color: #315f55; background: linear-gradient(156deg, #f6f6e4, #e1eed8); }
+.bottle-history-entry[aria-pressed="true"], .bottle-history-entry:hover:not(:disabled) { border-color: var(--bottle-rarity); background: #f4f5da; }
+.bottle-history-mark { display: grid; width: 29px; height: 29px; place-items: center; color: var(--bottle-rarity); border: 1px solid color-mix(in srgb, var(--bottle-rarity) 42%, #b9c5a8); border-radius: 4px; background: #f8f7e7; }
+.bottle-history-name, .bottle-history-number { display: grid; gap: 2px; }
+.bottle-history-name strong { font: 700 13px/1.15 var(--serif); }
+.bottle-history-entry small { color: #566e60; font-size: 10px; }
+.bottle-history-number { align-self: center; text-align: right; font-size: 11px; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .bottle-result[data-animate] { animation: bottle-result-appear 240ms ease-out both; }
+  @keyframes bottle-result-appear { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+}

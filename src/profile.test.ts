@@ -1,0 +1,131 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
+
+test('a damaged or unsupported save recovers a playable starter profile', () => {
+  for (const raw of ['{', '{"version":42}', null]) {
+    const profile = decodeProfile(raw);
+    assert.deepEqual(profile.unlocked, ['rowboat', 'schooner', 'galleon']);
+    assert.equal(profile.matches, 0);
+  }
+});
+
+test('loading validates personal settings and ignores a favorite ship the player does not own', () => {
+  const profile = decodeProfile(JSON.stringify({
+    version: 1,
+    settings: { quality: 'low', motion: false, effects: 'no' },
+    unlocked: ['brig', 'unknown'],
+    favorites: ['brig', 'launch', 'brig'],
+    matches: 2,
+    wins: 9,
+  }));
+  assert.equal(profile.settings.quality, 'low');
+  assert.equal(profile.settings.motion, false);
+  assert.equal(profile.settings.effects, true);
+  assert.deepEqual(profile.favorites, ['brig']);
+  assert.equal(profile.wins, 2);
+});
+
+test('a victory awards an unowned ship and the reward persists through serialization', () => {
+  const start = decodeProfile(null);
+  const won = finishMatch(start, true);
+  assert.notEqual(won.unlocked, start.unlocked);
+  assert.equal(won.unlocked.length, 4);
+  assert.equal(start.unlocked.length, 3);
+  assert.equal(won.wins, 1);
+  assert.deepEqual(decodeProfile(JSON.stringify(won)), won);
+  const lost = finishMatch(won, false);
+  assert.equal(lost.matches, 2);
+  assert.equal(lost.wins, 1);
+  assert.deepEqual(lost.unlocked, won.unlocked);
+});
+
+test('existing profiles receive a starter battle fleet with their progress intact', () => {
+  const profile = decodeProfile('{"version":1,"matches":7,"wins":3}');
+  assert.deepEqual(profile.loadout, { ships: ['rowboat', 'schooner', 'galleon'], equipment: 'none' });
+  assert.equal(profile.matches, 7);
+  assert.equal(profile.wins, 3);
+});
+
+test('the chosen bottle scenery is restored and old or invalid profiles default to the cove', () => {
+  assert.equal(decodeProfile(null).biome, 'cove');
+  assert.equal(decodeProfile('{"version":1,"biome":"unknown"}').biome, 'cove');
+  assert.equal(decodeProfile('{"version":1,"biome":"polar"}').biome, 'polar');
+});
+
+test('the saved battle fleet survives reload and excludes unowned ships', () => {
+  const loadout = { ships: ['brig', 'launch', 'galleon'], equipment: 'powder' };
+  const profile = decodeProfile(JSON.stringify({ version: 1, unlocked: ['brig', 'launch'], loadout }));
+  assert.deepEqual(profile.loadout, loadout);
+  const unavailable = decodeProfile(JSON.stringify({ version: 1, loadout }));
+  assert.deepEqual(unavailable.loadout, { ships: ['rowboat', 'schooner', 'galleon'], equipment: 'none' });
+});
+
+test('an existing save starts the chapter with no cleared missions and blocks a direct jump', () => {
+  const profile = decodeProfile('{"version":1,"wins":3,"matches":7}');
+  assert.deepEqual(profile.campaign, { seen: [], cleared: [], claimed: [] });
+  assert.equal(finishCampaignMatch(profile, 'lighthouse', true), profile);
+  assert.equal(markCampaignSeen(profile, 'lighthouse'), profile);
+  assert.equal(claimCampaignReward(profile, 'practice'), profile);
+});
+
+test('a campaign reward requires a win and opening the bottle, and can be claimed once', () => {
+  const base = decodeProfile(null);
+  const seen = markCampaignSeen(base, 'practice');
+  const lost = finishCampaignMatch(seen, 'practice', false);
+  assert.equal(markCampaignSeen(seen, 'practice'), seen);
+  assert.deepEqual(lost.campaign, { seen: ['practice'], cleared: [], claimed: [] });
+  const won = finishCampaignMatch(lost, 'practice', true);
+  assert.deepEqual(won.campaign.cleared, ['practice']);
+  assert.deepEqual(won.unlocked, base.unlocked);
+  const claimed = claimCampaignReward(won, 'practice');
+  assert.deepEqual(claimed.unlocked, [...base.unlocked, 'launch']);
+  assert.equal(claimCampaignReward(claimed, 'practice'), claimed);
+  const replay = finishCampaignMatch(claimed, 'practice', true);
+  assert.equal(replay.matches, 3);
+  assert.equal(replay.wins, 2);
+  assert.deepEqual(replay.campaign, claimed.campaign);
+  assert.deepEqual(decodeProfile(JSON.stringify(replay)), replay);
+});
+
+test('opening a campaign bottle still records the claim if the exhibit was already owned', () => {
+  const owned = finishMatch(decodeProfile(null), true);
+  const won = finishCampaignMatch(owned, 'practice', true);
+  const claimed = claimCampaignReward(won, 'practice');
+  assert.equal(claimed.unlocked, owned.unlocked);
+  assert.deepEqual(claimed.campaign.claimed, ['practice']);
+});
+
+test('local victories and defeats credit pearls, with a one-time bonus per campaign mission', () => {
+  const old = decodeProfile('{"version":1,"matches":7,"wins":3}');
+  assert.deepEqual(old.economy, { pearls: 0, streak: 0, opened: 0, history: [] });
+  const duel = finishMatch(finishMatch(old, false), true);
+  assert.equal(duel.economy.pearls, 70);
+  const won = finishCampaignMatch(duel, 'practice', true);
+  assert.equal(won.economy.pearls, 170);
+  const claimed = claimCampaignReward(won, 'practice');
+  assert.equal(claimed.economy.pearls, 170);
+  assert.equal(finishCampaignMatch(claimed, 'practice', true).economy.pearls, 220);
+  assert.equal(finishCampaignMatch(claimed, 'harbor-duel', true).economy.pearls, 270);
+});
+
+test('opening and its exclusive ship survive reload together', () => {
+  const base = decodeProfile(null);
+  assert.equal(openProfileBottle(base, () => { throw new Error('unaffordable'); }), undefined);
+  const ready = finishCampaignMatch(base, 'practice', true);
+  const result = openProfileBottle(ready, () => 0.9999)!;
+  assert.equal(result.entry.ship, 'aurora-cutter');
+  assert.equal(result.entry.refund, 0);
+  assert.equal(result.profile.economy.pearls, 0);
+  assert.ok(result.profile.unlocked.includes(result.entry.ship));
+  assert.deepEqual(decodeProfile(JSON.stringify(result.profile)), result.profile);
+});
+
+test('opening a duplicate credits the refund and keeps one exhibit', () => {
+  const ready = finishCampaignMatch(decodeProfile(null), 'practice', true);
+  const result = openProfileBottle(ready, () => 0)!;
+  assert.equal(result.entry.ship, 'rowboat');
+  assert.equal(result.entry.refund, 20);
+  assert.equal(result.profile.economy.pearls, 20);
+  assert.equal(result.profile.unlocked, ready.unlocked);
+});

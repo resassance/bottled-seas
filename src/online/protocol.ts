@@ -1,0 +1,50 @@
+import type { Board, Cell, Match, Ship, Side } from '../game/classic.ts';
+import type { ExpandedAction, ExpandedEvent } from '../game/expanded.ts';
+import type { FleetLoadout } from '../game/loadout.ts';
+import type { ShipModel } from '../render/catalog.ts';
+
+export type OnlineMode = 'classic' | 'expanded';
+export type RoomPhase = 'waiting' | 'placement' | 'battle' | 'finished' | 'closed';
+export type RoomErrorCode = 'bad_request' | 'not_found' | 'full' | 'unauthorized' | 'conflict'
+  | 'invalid_fleet' | 'deck_mismatch' | 'peer_offline' | 'invalid_action' | 'capacity' | 'unavailable';
+
+export type RoomCommand =
+  | { kind: 'ready'; round: number; ships: Ship[]; loadout?: FleetLoadout }
+  | { kind: 'unready'; round: number }
+  | { kind: 'action'; round: number; revision: number; action: ExpandedAction }
+  | { kind: 'rematch'; round: number }
+  | { kind: 'leave' };
+
+type RoomSeat = { ready: boolean; rematch: boolean };
+
+export type RoomBattle = {
+  player: Board;
+  enemy: Board;
+  turn: Side;
+  winner: Match['winner'];
+  events: ExpandedEvent[];
+  enemyModels?: Record<number, ShipModel>;
+  expanded?: { loadout: FleetLoadout; used: number[]; smoke: number[]; decoys: Cell[] };
+};
+
+export type RoomView = {
+  code: string;
+  mode: OnlineMode;
+  phase: RoomPhase;
+  round: number;
+  revision: number;
+  self: RoomSeat & { ships?: Ship[]; loadout?: FleetLoadout };
+  peer: RoomSeat & { connected: boolean; decks?: number } | null;
+  battle?: RoomBattle;
+};
+
+export type RoomCredentials = { code: string; token: string };
+export type RoomSession = RoomCredentials & { room: RoomView };
+
+export function roomCode(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+export function validRoomCode(value: string): boolean {
+  return /^[A-Z0-9]{6}$/.test(value);
+}

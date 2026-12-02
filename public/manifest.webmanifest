@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Bottled Seas",
+  "short_name": "Bottled Seas",
+  "lang": "ru",
+  "description": "Уютный морской бой и коллекция воксельных кораблей в бутылках.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#e2efe0",
+  "theme_color": "#9ad8e4",
+  "icons": [
+    { "src": "/icons/bottle-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/bottle-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "bottled-seas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "test": "node --test --test-isolation=none",
+    "lint": "oxlint src",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "start": "node src/online/server.ts"
+  },
+  "dependencies": {
+    "lucide-react": "1.61.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "three": "0.185.1",
+    "zustand": "4.5.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "@types/three": "0.185.1",
+    "oxlint": "1.89.0",
+    "typescript": "5.9.3",
+    "vite": "8.1.5"
+  }
+}

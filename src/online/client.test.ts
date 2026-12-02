@@ -1,0 +1,26 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { RoomRequestError, requestRoom } from './client.ts';
+
+test('a room action uses an authenticated same-origin JSON request', async () => {
+  const transport: typeof fetch = async (input, options) => {
+    assert.equal(input, '/api/rooms/ABC123');
+    assert.equal(options?.method, 'POST');
+    assert.equal(new Headers(options?.headers).get('authorization'), 'Bearer test-token');
+    assert.equal(options?.cache, 'no-store');
+    assert.deepEqual(JSON.parse(String(options?.body)), { kind: 'rematch', round: 2 });
+    return Response.json({ round: 3 });
+  };
+  assert.deepEqual(await requestRoom('ABC123', { kind: 'rematch', round: 2 }, 'test-token', undefined, transport), { round: 3 });
+});
+
+test('wrong server responses and action rejections remain distinguishable', async () => {
+  await assert.rejects(
+    requestRoom('ABC123', undefined, 'test-token', undefined, async () => new Response('<html>')),
+    new RoomRequestError('unavailable'),
+  );
+  await assert.rejects(
+    requestRoom('ABC123', undefined, 'test-token', undefined, async () => Response.json({ error: 'not_found' }, { status: 404 })),
+    new RoomRequestError('not_found'),
+  );
+});

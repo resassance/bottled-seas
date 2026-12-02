@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ShipAssets } from './assets.ts';
+import { SHIP_CATALOG } from './catalog.ts';
+import { ABILITIES, chooseOpponentLoadout, DEFAULT_LOADOUT, fleetLengths, validateLoadout } from '../game/loadout.ts';
+
+test('battle models reuse a lower-resolution mesh while keeping each ship silhouette', () => {
+  const assets = new ShipAssets();
+  try {
+    for (const { id } of SHIP_CATALOG) {
+      const exhibit = assets.createShip(id).geometry;
+      const board = assets.createShip(id, 'board').geometry;
+      assert.equal(assets.createShip(id, 'board').geometry, board);
+      assert.ok(board.index!.count < exhibit.index!.count * 0.65, id);
+      assert.ok(Math.abs(board.boundingBox!.max.x - exhibit.boundingBox!.max.x) <= 0.05, id);
+      assert.ok(Math.abs(board.boundingBox!.max.y - exhibit.boundingBox!.max.y) <= 0.05, id);
+    }
+  } finally {
+    assets.dispose();
+  }
+});
+
+test('the bottle ships retain their distinct hull profiles in both views', () => {
+  const reef = SHIP_CATALOG.find(({ id }) => id === 'reef-skipper');
+  const aurora = SHIP_CATALOG.find(({ id }) => id === 'aurora-cutter');
+  assert.ok(reef);
+  assert.ok(aurora);
+  assert.equal(reef.rarity, 'Редкий');
+  assert.equal(aurora.rarity, 'Легендарный');
+
+  const assets = new ShipAssets();
+  try {
+    for (const detail of ['full', 'board'] as const) {
+      const reefHull = assets.createShip(reef.id, detail).geometry.boundingBox!;
+      const cutter = assets.createShip(aurora.id, detail).geometry.boundingBox!;
+      assert.ok(reefHull.max.z + reefHull.min.z > 0.17);
+      assert.ok(cutter.max.y - reefHull.max.y > 0.16);
+      assert.ok(cutter.min.y < reefHull.min.y);
+    }
+  } finally {
+    assets.dispose();
+  }
+});
+
+test('bottle ships can be equipped, with regular bot rosters still available', () => {
+  const loadout = { ships: ['rowboat', 'reef-skipper', 'aurora-cutter'], equipment: 'compass' } as const;
+  const player = { ...loadout, ships: [...loadout.ships] };
+  assert.equal(validateLoadout(player), true);
+  assert.deepEqual(fleetLengths(player), [1, 2, 4]);
+  assert.equal(ABILITIES['reef-skipper'], 'flare');
+  assert.equal(ABILITIES['aurora-cutter'], 'smoke');
+  const junk = SHIP_CATALOG.find(({ id }) => id === 'tea-junk');
+  assert.ok(junk);
+  assert.equal(junk.rarity, 'Редкий');
+  assert.equal(ABILITIES[junk.id], 'sonar');
+  assert.ok(validateLoadout({ ships: ['rowboat', junk.id, 'galleon'], equipment: 'compass' }));
+  for (let index = 0; index < 60; index++) {
+    const bot = chooseOpponentLoadout(DEFAULT_LOADOUT, () => index / 60);
+    assert.ok(!bot.ships.includes('reef-skipper'));
+    assert.ok(!bot.ships.includes('aurora-cutter'));
+    assert.ok(!bot.ships.includes(junk.id));
+  }
+});

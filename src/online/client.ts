@@ -1,0 +1,48 @@
+import type { OnlineMode, RoomCommand, RoomErrorCode } from './protocol.ts';
+
+const MESSAGES: Record<RoomErrorCode, string> = {
+  bad_request: 'Проверьте код комнаты.',
+  not_found: 'Эта комната уже закрыта или срок приглашения истёк.',
+  full: 'В комнате уже два игрока.',
+  unauthorized: 'Место в этой комнате больше недоступно.',
+  conflict: 'Комната обновилась. Попробуйте ещё раз.',
+  invalid_fleet: 'Проверьте состав и расстановку флота.',
+  deck_mismatch: 'У обоих игроков должно быть одинаковое число палуб.',
+  peer_offline: 'Ход продолжится, когда друг вернётся.',
+  invalid_action: 'Этот ход сейчас недоступен.',
+  capacity: 'Сейчас все комнаты заняты. Попробуйте позже.',
+  unavailable: 'Сервер недоступен. Попробуйте подключиться снова.',
+};
+
+export class RoomRequestError extends Error {
+  readonly code: RoomErrorCode;
+
+  constructor(code: RoomErrorCode) {
+    super(MESSAGES[code]);
+    this.code = code;
+  }
+}
+
+type Body = RoomCommand | { mode: OnlineMode } | { code: string };
+
+export async function requestRoom<T>(path: string, body?: Body, token?: string, signal?: AbortSignal, transport = fetch): Promise<T> {
+  const headers = new Headers({ Accept: 'application/json' });
+  if (body) headers.set('Content-Type', 'application/json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  try {
+    const response = await transport(path ? `/api/rooms/${path}` : '/api/rooms', {
+      method: body ? 'POST' : 'GET', headers, cache: 'no-store', redirect: 'error',
+      body: body ? JSON.stringify(body) : undefined, signal: signal ?? AbortSignal.timeout(5000),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      const { error } = data ?? {};
+      throw new RoomRequestError(typeof error === 'string' && Object.hasOwn(MESSAGES, error)
+        ? error as RoomErrorCode : 'unavailable');
+    }
+    if (!data || typeof data !== 'object') throw new RoomRequestError('unavailable');
+    return data as T;
+  } catch (error) {
+    throw error instanceof RoomRequestError ? error : new RoomRequestError('unavailable');
+  }
+}
