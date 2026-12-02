@@ -196,3 +196,5 @@
   .campaign-reveal { animation: campaign-appear 220ms ease-out both; }
   @keyframes campaign-appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 }
+.campaign-activities { display: flex; flex-wrap: wrap; gap: 8px; }
+.campaign-activities > .button { flex: 1 1 180px; }

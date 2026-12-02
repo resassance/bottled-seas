@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
+import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishCollectionEvent, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
 import { beginExpedition } from './game/expeditions.ts';
 
 test('a damaged or unsupported save recovers a playable starter profile', () => {
@@ -156,4 +156,28 @@ test('expedition rewards follow the saved route, retry and completion only once 
   const next = beginExpedition(finished.expeditions, 'shoals');
   assert.ok(next.active!.run > final.run);
   assert.equal(next.active?.leg, 0);
+});
+
+test('an event awards its ship only for a victory and preserves it across reloads', () => {
+  const old = decodeProfile('{"version":1,"matches":7,"wins":3}');
+  assert.deepEqual(old.events, []);
+  const lost = finishCollectionEvent(old, 'lantern-festival', false);
+  assert.deepEqual(lost.events, []);
+  assert.equal(lost.economy.pearls, 20);
+  const won = finishCollectionEvent(lost, 'lantern-festival', true);
+  assert.deepEqual(won.events, ['lantern-festival']);
+  assert.deepEqual(won.unlocked, [...old.unlocked, 'lantern-skiff']);
+  assert.equal(won.economy.pearls, 70);
+  const restored = decodeProfile(JSON.stringify(won));
+  assert.deepEqual(restored, won);
+  const replay = finishCollectionEvent(restored, 'lantern-festival', true);
+  assert.deepEqual(replay.events, won.events);
+  assert.deepEqual(replay.unlocked, won.unlocked);
+  assert.equal(replay.economy.pearls, 120);
+});
+
+test('saved event completion restores its guaranteed exhibit and ignores unknown events', () => {
+  const restored = decodeProfile('{"version":1,"events":["lantern-festival","other","lantern-festival"]}');
+  assert.deepEqual(restored.events, ['lantern-festival']);
+  assert.equal(restored.unlocked.filter((ship) => ship === 'lantern-skiff').length, 1);
 });

@@ -42,6 +42,7 @@ const palettes: Record<ShipModel, Palette> = {
   'reef-skipper': { ...timber, keel: '#4c5140', hull: '#36857a', shadow: '#246356', trim: '#e9c185', canvas: '#e88163', canvasShade: '#bc594f', flag: '#ffedb5', glass: '#baedcb' },
   'aurora-cutter': { ...timber, keel: '#233241', hull: '#284d66', shadow: '#223d54', trim: '#d8b774', rig: '#514a52', canvas: '#97dac4', canvasShade: '#438c8c', flag: '#44a592', glass: '#e0f7bf' },
   'tea-junk': { ...timber, keel: '#443b30', hull: '#56634b', shadow: '#3e5247', trim: '#ebbf74', rig: '#754134', canvas: '#d6774f', canvasShade: '#ab4f43', flag: '#f6d396', glass: '#ffba82' },
+  'lantern-skiff': { ...timber, keel: '#243b3c', hull: '#236f6b', shadow: '#174c50', trim: '#e7a855', rig: '#704535', canvas: '#f5e0b1', canvasShade: '#d5ab78', flag: '#a95536', glass: '#ffe080' },
 };
 
 class VoxelModel {
@@ -514,6 +515,45 @@ function teaJunk(model: VoxelModel, palette: Palette): void {
   junkSail(model, 15, 9, 20, 11, palette);
 }
 
+function paperLantern(model: VoxelModel, x: number, y: number, z: number, palette: Palette): void {
+  model.box(x + 1, y - 2, z + 1, 1, 2, 1, palette.rig);
+  model.box(x, y, z, 3, 1, 3, palette.trim);
+  model.box(x, y + 1, z, 3, 3, 3, palette.glass);
+  model.box(x - 1, y + 2, z + 1, 5, 1, 1, palette.trim);
+  model.box(x + 1, y + 2, z - 1, 1, 1, 5, palette.trim);
+  model.box(x, y + 4, z, 3, 1, 3, palette.rig);
+}
+
+function lanternSkiff(model: VoxelModel, palette: Palette): void {
+  const hull = { rear: -20, bow: 20, beam: 8, depth: 4, deck: 3 };
+  makeHull(model, hull, palette);
+  bowsprit(model, hull.bow, 4, palette);
+  cabin(model, -17, 4, 10, 4, 3, palette);
+  model.box(-18, 9, -4, 11, 1, 9, palette.shadow);
+  model.box(-16, 10, -3, 8, 1, 7, palette.hull);
+  for (const z of [-7, 5]) {
+    paperLantern(model, -16, 7, z, palette);
+    paperLantern(model, -9, 6, z, palette);
+  }
+  paperLantern(model, 13, 6, -1, palette);
+
+  mast(model, 5, hull.deck, 38, palette);
+  for (let x = -14; x <= 14; x++) {
+    const top = 27 + Math.floor((x + 14) / 3) - Math.max(0, x - 9) * 2;
+    const bottom = 12 - Math.floor((x + 14) / 5) + Math.max(0, x - 7);
+    const billow = Number(x > -11 && x < 11) + Number(x > -6 && x < 6);
+    for (let y = bottom; y <= top; y++) {
+      const diamond = Math.abs(x + 3) * 2 + Math.abs(y - 21);
+      const border = y === bottom || y === top || x === -14 || x === 14;
+      const color = diamond <= 4 ? palette.glass : diamond <= 8 ? palette.flag
+        : border ? palette.trim : x % 7 === 0 ? palette.canvasShade : palette.canvas;
+      model.box(x, y, billow, 1, 1, 2, color);
+    }
+    model.put(x, top + 1, billow, palette.rig);
+    model.put(x, bottom - 1, billow, palette.rig);
+  }
+}
+
 const builders: Record<ShipModel, (model: VoxelModel, palette: Palette) => void> = {
   rowboat,
   launch,
@@ -526,6 +566,7 @@ const builders: Record<ShipModel, (model: VoxelModel, palette: Palette) => void>
   'reef-skipper': reefSkipper,
   'aurora-cutter': auroraCutter,
   'tea-junk': teaJunk,
+  'lantern-skiff': lanternSkiff,
 };
 
 export class ShipAssets {

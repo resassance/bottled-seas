@@ -61,3 +61,15 @@ test('bottle ships can be equipped, with regular bot rosters still available', (
     assert.ok(!bot.ships.includes(junk.id));
   }
 });
+
+test('the event skiff can equip signal rockets and remains outside the regular bot fleet', () => {
+  const skiff = SHIP_CATALOG.find(({ id }) => id === 'lantern-skiff');
+  assert.ok(skiff);
+  assert.equal(skiff.rarity, 'Редкий');
+  assert.equal(skiff.length, 2);
+  assert.equal(ABILITIES[skiff.id], 'flare');
+  assert.ok(validateLoadout({ ships: ['rowboat', skiff.id, 'galleon'], equipment: 'compass' }));
+  for (let index = 0; index < 60; index++) {
+    assert.ok(!chooseOpponentLoadout(DEFAULT_LOADOUT, () => index / 60).ships.includes(skiff.id));
+  }
+});

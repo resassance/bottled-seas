@@ -4,6 +4,7 @@ import {
   Settings2, ShipWheel, Swords, Telescope, Users,
 } from 'lucide-react';
 import { findMission, missionAvailable } from '../game/campaign.ts';
+import { ALTERNATE_TURN_RULE, findCollectionEvent } from '../game/collection-events.ts';
 import { findExpedition } from '../game/expeditions.ts';
 import type { Expedition, ExpeditionId, ExpeditionLeg } from '../game/expeditions.ts';
 import { SHIP_CATALOG } from '../render/catalog.ts';
@@ -15,6 +16,7 @@ import { Battle } from './Battle.tsx';
 import { BottleWorkshop } from './BottleWorkshop.tsx';
 import { Campaign } from './Campaign.tsx';
 import { Collection } from './Collection.tsx';
+import { CollectionEvents } from './CollectionEvents.tsx';
 import { ExpeditionMap } from './ExpeditionMap.tsx';
 import { ExhibitView } from './ExhibitView.tsx';
 import { FleetSetup } from './FleetSetup.tsx';
@@ -46,6 +48,9 @@ function currentRoute() {
   if (hash === 'expeditions') {
     const expedition = section && id && !extra ? findExpedition(section) : undefined;
     return { page: 'expeditions' as const, expedition, leg: expedition?.legs.find((leg) => leg.id === id) };
+  }
+  if (hash === 'events') {
+    return { page: 'events' as const, event: section && !id ? findCollectionEvent(section) : undefined };
   }
   const page = hash === 'expanded' || hash === 'shipyard' || hash === 'bottles' ? hash
     : NAV.find((page) => page.id === hash)?.id ?? 'workshop';
@@ -93,6 +98,7 @@ export function App() {
   const mainContent = useRef<HTMLElement>(null);
   const storageAvailable = useProfile((store) => store.storageAvailable);
   const progress = useProfile((store) => store.profile.campaign);
+  const completedEvents = useProfile((store) => store.profile.events);
   const unlocked = useProfile((store) => store.profile.unlocked);
   const markSeen = useProfile((store) => store.markCampaignSeen);
   const claimReward = useProfile((store) => store.claimCampaignReward);
@@ -117,9 +123,10 @@ export function App() {
   const isWorkshop = page === 'workshop';
   const isExpanded = page === 'expanded' || page === 'shipyard';
   const activeNav = isExpanded || page === 'friends' ? 'battle'
-    : page === 'bottles' ? 'collection' : page === 'expeditions' ? 'campaign' : page;
+    : page === 'bottles' ? 'collection' : page === 'expeditions' || page === 'events' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
     : page === 'expeditions' ? route.leg ? ['expeditions', 'Экспедиции'] : ['campaign', 'Кампания']
+    : page === 'events' ? route.event ? ['events', 'События'] : ['campaign', 'Кампания']
     : page === 'bottles' ? ['collection', 'Коллекция'] : ['workshop', 'Мастерская'];
 
   return <div className={isWorkshop ? 'app-layout stage-layout' : 'app-layout'}>
@@ -143,6 +150,11 @@ export function App() {
       {page === 'expeditions' && (route.expedition && route.leg
         ? <VoyageBattle key={route.expedition.id + '/' + route.leg.id} route={route.expedition} leg={route.leg} />
         : <Expeditions />)}
+      {page === 'events' && (route.event
+        ? <Battle key={route.event.id} expanded={false} collectionEvent={route.event}
+          onCollection={() => { if (route.event) inspect(route.event.reward); }} />
+        : <CollectionEvents completed={completedEvents} onInspect={inspect}
+          onStart={(id) => { location.hash = `events/${id}`; }} />)}
       {page === 'shipyard' && <Shipyard />}
       {page === 'collection' && <Collection selected={selected} onSelect={setSelected} />}
       {page === 'bottles' && <Bottles onInspect={inspect} />}
@@ -158,7 +170,8 @@ export function App() {
       </a>)}
     </nav>}
 
-    {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg} withFriend={page === 'friends'} onClose={() => setRules(false)} />}
+    {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg ?? route.event}
+      alternateTurns={Boolean(route.event)} withFriend={page === 'friends'} onClose={() => setRules(false)} />}
   </div>;
 }
 
@@ -212,8 +225,9 @@ function Shipyard() {
     onCancel={() => { location.hash = 'expanded'; }} />;
 }
 
-function Rules({ expanded, scenario, withFriend, onClose }: {
-  expanded: boolean; scenario?: { title: string; size: number }; withFriend: boolean; onClose: () => void;
+function Rules({ expanded, scenario, alternateTurns, withFriend, onClose }: {
+  expanded: boolean; scenario?: { title: string; size: number }; alternateTurns: boolean;
+  withFriend: boolean; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -235,7 +249,8 @@ function Rules({ expanded, scenario, withFriend, onClose }: {
         : expanded ? <li>Выберите три корабля общей длиной от шести до восьми клеток. У соперника столько же палуб.</li>
         : <li>Расставьте 10 кораблей на поле 10×10. Между кораблями оставьте зазор, в том числе по диагонали.</li>}
       {expanded && <li>Между кораблями оставьте зазор, в том числе по диагонали. Каждый корабль может применить способность один раз, пока он на плаву.</li>}
-      <li>Выберите клетку в водах соперника. После попадания стреляйте снова. После промаха ходит соперник.</li>
+      <li>Выберите клетку в водах соперника. {alternateTurns ? ALTERNATE_TURN_RULE
+        : 'После попадания стреляйте снова. После промаха ходит соперник.'}</li>
       <li>Побеждает капитан, который первым потопит весь вражеский флот.</li>
     </ol>
     <button type="button" className="button primary" autoFocus onClick={onClose}>Понятно</button>

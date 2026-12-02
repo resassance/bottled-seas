@@ -1,0 +1,133 @@
+.collection-events {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.collection-events > h1 {
+  color: #245a53;
+  font-size: clamp(28px, 7.4vw, 42px);
+  line-height: 1.08;
+}
+
+.collection-event {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #baa57b;
+  border-radius: 6px;
+  background: linear-gradient(152deg, #fff9e8, #f1e6ca);
+  box-shadow: inset 0 1px #fffdf5, 0 5px 12px #446b5638;
+}
+
+.collection-event-harbor {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 620 / 284;
+  border-bottom: 1px solid #a97d73;
+  background: linear-gradient(180deg, #55466d, #cb9a87 45%, #4c6374 46%, #344f61);
+}
+
+.collection-event-harbor canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.collection-event-content {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.collection-event-content h2 {
+  color: #284e49;
+  font-size: clamp(24px, 6.8vw, 36px);
+  line-height: 1.1;
+}
+
+.collection-event-location {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 3px;
+  color: #54716a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.collection-event-description {
+  margin-top: 6px;
+  color: #4c6155;
+  font-size: 13px;
+  line-height: 1.42;
+}
+
+.collection-event-match {
+  color: #624c37;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.collection-event-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 1px solid #bcb48e;
+  border-radius: 4px;
+  background: #f8f0d9;
+  color: #55543d;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.collection-event-rule svg,
+.collection-event-reward svg,
+.collection-event-actions svg {
+  flex: 0 0 auto;
+}
+
+.collection-event-reward {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 9px;
+  border: 1px solid #bcb28f;
+  border-radius: 4px;
+  color: #705235;
+  background: #f8efd9;
+}
+
+.collection-event-reward[data-earned] {
+  border-color: #93ad9b;
+  color: #356252;
+  background: #eaf0d8;
+}
+
+.collection-event-reward h3 {
+  color: #2e5148;
+  font-size: clamp(16px, 4.8vw, 21px);
+  line-height: 1.18;
+}
+
+.collection-event-reward p {
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.collection-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.collection-event-actions > button {
+  flex: 1 1 150px;
+}
+
+.collection-event-actions > .primary {
+  justify-content: space-between;
+}

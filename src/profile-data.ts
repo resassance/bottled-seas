@@ -1,5 +1,7 @@
 import { findMission, missionAvailable, normalizeCampaign } from './game/campaign.ts';
 import type { CampaignProgress, MissionId } from './game/campaign.ts';
+import { findCollectionEvent, normalizeEventProgress } from './game/collection-events.ts';
+import type { CollectionEventId } from './game/collection-events.ts';
 import { creditPearls, drawBottle, normalizeEconomy } from './game/economy.ts';
 import type { Economy } from './game/economy.ts';
 import { findExpedition, normalizeExpeditions, settleExpedition } from './game/expeditions.ts';
@@ -27,6 +29,7 @@ export type Profile = {
   campaign: CampaignProgress;
   economy: Economy;
   expeditions: ExpeditionProgress;
+  events: CollectionEventId[];
 };
 
 const STARTER: ShipModel[] = ['rowboat', 'schooner', 'galleon'];
@@ -57,6 +60,7 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
     campaign: normalizeCampaign(undefined),
     economy: normalizeEconomy(undefined),
     expeditions: normalizeExpeditions(undefined),
+    events: [],
   };
   try {
     const value = record(JSON.parse(raw ?? 'null'));
@@ -73,6 +77,11 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
       const reward = findMission(id)?.reward;
       if (reward && !unlocked.includes(reward)) unlocked.push(reward);
     }
+    const events = normalizeEventProgress(value.events);
+    for (const id of events) {
+      const reward = findCollectionEvent(id)?.reward;
+      if (reward && !unlocked.includes(reward)) unlocked.push(reward);
+    }
     const matches = count(value.matches);
     return {
       version: 1, settings, matches, wins: Math.min(matches, count(value.wins)), unlocked,
@@ -82,6 +91,7 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
       loadout: normalizeLoadout(value.loadout, unlocked), campaign,
       economy: normalizeEconomy(value.economy),
       expeditions: normalizeExpeditions(value.expeditions),
+      events,
     };
   } catch {
     return base;
@@ -122,6 +132,18 @@ export function finishExpeditionMatch(profile: Profile, ticket: ExpeditionTicket
   return {
     ...finishLocalMatch(profile, won, settled.completed ? expedition.bonus : 0),
     expeditions: settled.progress,
+  };
+}
+
+export function finishCollectionEvent(profile: Profile, id: CollectionEventId, won: boolean): Profile {
+  const event = findCollectionEvent(id);
+  if (!event) return profile;
+  const next = finishLocalMatch(profile, won);
+  if (!won || profile.events.includes(id)) return next;
+  return {
+    ...next,
+    events: [...next.events, id],
+    unlocked: next.unlocked.includes(event.reward) ? next.unlocked : [...next.unlocked, event.reward],
   };
 }
 

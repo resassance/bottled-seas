@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Anchor, ArrowRight, Heart, LockKeyhole, Shell, Ship } from 'lucide-react';
+import { COLLECTION_EVENTS } from '../game/collection-events.ts';
 import { SHIP_CATALOG } from '../render/catalog.ts';
 import { EXHIBIT_BIOMES, isExhibitBiome } from '../render/biomes.ts';
 import type { ShipModel } from '../render/catalog.ts';
@@ -27,6 +28,7 @@ export function Collection({ selected, onSelect }: { selected?: ShipModel; onSel
   const owned = profile.unlocked.includes(active.id);
   const favorite = profile.favorites.includes(active.id);
   const duelReward = DUEL_SHIP_REWARDS.includes(active.id);
+  const event = COLLECTION_EVENTS.find(({ reward }) => reward === active.id);
   const displayed = SHIP_CATALOG.filter((ship) =>
     filter === 'catalog' || (filter === 'owned' ? profile.unlocked : profile.favorites).includes(ship.id));
 
@@ -54,8 +56,11 @@ export function Collection({ selected, onSelect }: { selected?: ShipModel; onSel
       <section className="museum panel" aria-label="Осмотр корабля">
         {owned ? <ExhibitView model={active.id} bottled={bottled} /> : <div className="locked-exhibit">
           <LockKeyhole size={36} strokeWidth={1.3} />
-          <p>{duelReward ? 'Открывается за победы в морском бою или может выпасть из бутылки.' : 'Этот корабль можно найти в коллекционной бутылке.'}</p>
-          <a className="button primary" href={duelReward ? '#battle' : '#bottles'}>{duelReward ? 'Начать бой' : 'К бутылкам'}</a>
+          <p>{event ? `Награда за победу в событии «${event.title}».`
+            : duelReward ? 'Открывается за победы в морском бою или может выпасть из бутылки.' : 'Этот корабль можно найти в коллекционной бутылке.'}</p>
+          <a className="button primary" href={event ? '#events' : duelReward ? '#battle' : '#bottles'}>
+            {event ? 'К событию' : duelReward ? 'Начать бой' : 'К бутылкам'}
+          </a>
         </div>}
         <div className="museum-description">
           <div>

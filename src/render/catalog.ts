@@ -10,6 +10,7 @@ export const SHIP_CATALOG = [
   { id: 'reef-skipper', name: 'Рифовая ласточка', rarity: 'Редкий', description: 'Коралловый парус виден издали, а боковой поплавок держит лодку на короткой волне.', length: 2, accent: '#e59478' },
   { id: 'aurora-cutter', name: 'Полярная заря', rarity: 'Легендарный', description: 'На зелёных парусах куттера видны полосы северного сияния. В тумане его ведёт кормовой фонарь.', length: 4, accent: '#76cdb0' },
   { id: 'tea-junk', name: 'Чайная джонка', rarity: 'Редкий', description: 'Джонка с веерными парусами развозит по островам чай. На корме до рассвета горит красный фонарь.', length: 2, accent: '#d9a16a' },
+  { id: 'lantern-skiff', name: 'Светлячок', rarity: 'Редкий', description: 'Эта шаланда открывает вечерний парад в бухте. В сумерках её узнают по золотым фонарям и ромбу на парусе.', length: 2, accent: '#e9b65f' },
 ] as const;
 
 export type ShipModel = (typeof SHIP_CATALOG)[number]['id'];

@@ -10,6 +10,8 @@ import {
 import type { Board, Cell, Difficulty, Match, Orientation, Ship, Shot, Side } from '../game/classic.ts';
 import { startMission } from '../game/campaign.ts';
 import type { Mission } from '../game/campaign.ts';
+import { ALTERNATE_TURN_RULE, startCollectionEvent } from '../game/collection-events.ts';
+import type { CollectionEvent } from '../game/collection-events.ts';
 import { startExpeditionBattle } from '../game/expeditions.ts';
 import type { ExpeditionLeg, ExpeditionTicket } from '../game/expeditions.ts';
 import {
@@ -202,12 +204,14 @@ function ShotLog({ log }: { log: BattleEntry[] }) {
   );
 }
 
-export function Battle({ expanded, mission, expedition, online, onEditFleet, onCollection }: {
+export function Battle({ expanded, mission, expedition, collectionEvent, online, onEditFleet, onCollection }: {
   expanded: boolean; mission?: Mission; expedition?: { leg: ExpeditionLeg; ticket: ExpeditionTicket };
+  collectionEvent?: CollectionEvent;
   online?: OnlineBattle; onEditFleet?: () => void; onCollection?: () => void;
 }) {
   const recordMatch = useProfile(state => state.recordMatch);
   const recordCampaignMatch = useProfile(state => state.recordCampaignMatch);
+  const recordCollectionEvent = useProfile(state => state.recordCollectionEvent);
   const recordExpeditionMatch = useProfile(state => state.recordExpeditionMatch);
   const claimed = useProfile(state => mission ? state.profile.campaign.claimed.includes(mission.id) : false);
   const motion = useProfile(state => state.profile.settings.motion);
@@ -215,7 +219,7 @@ export function Battle({ expanded, mission, expedition, online, onEditFleet, onC
   const localLoadout = useProfile(state => state.profile.loadout);
   const remote = online?.room.battle;
   const loadout = remote?.expanded?.loadout ?? online?.room.self.loadout ?? localLoadout;
-  const scenario = mission ?? expedition?.leg;
+  const scenario = mission ?? expedition?.leg ?? collectionEvent;
   const ticket = expedition?.ticket;
   const fleet = useMemo(() => scenario?.fleet ?? (expanded ? fleetLengths(loadout) : FLEET), [scenario, expanded, loadout]);
   const size = scenario?.size ?? BOARD_SIZE;
@@ -343,13 +347,14 @@ export function Battle({ expanded, mission, expedition, online, onEditFleet, onC
     if (!isOnline) {
       const won = winner === 'player';
       const result = ticket ? recordExpeditionMatch(ticket, won)
-        : mission ? recordCampaignMatch(mission.id, won) : recordMatch(won);
+        : mission ? recordCampaignMatch(mission.id, won)
+        : collectionEvent ? recordCollectionEvent(collectionEvent.id, won) : recordMatch(won);
       void result.then((earned) => { if (current) setReward(earned); });
     }
     resultRef.current?.focus({ preventScroll: true });
     resultRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
     return () => { current = false; };
-  }, [winner, mission, ticket, isOnline, recordCampaignMatch, recordExpeditionMatch, recordMatch]);
+  }, [winner, mission, ticket, collectionEvent, isOnline, recordCampaignMatch, recordExpeditionMatch, recordCollectionEvent, recordMatch]);
 
   useEffect(() => {
     if (!remote) return;
@@ -492,6 +497,8 @@ export function Battle({ expanded, mission, expedition, online, onEditFleet, onC
       return;
     } else if (expedition) {
       setSession({ match: startExpeditionBattle(expedition.leg, placement), log: [] });
+    } else if (collectionEvent) {
+      setSession({ match: startCollectionEvent(collectionEvent, placement), log: [] });
     } else if (mission) {
       setSession({ match: startMission(mission, placement), log: [] });
     } else if (expanded) {
@@ -523,6 +530,7 @@ export function Battle({ expanded, mission, expedition, online, onEditFleet, onC
         <span className="battle-heading-rose" aria-hidden="true"><Compass size={23} strokeWidth={1.2} /></span>
       </header>}
       {expedition && !match && <p className="battle-placement-hint">{expedition.leg.description}</p>}
+      {collectionEvent && !match && <p className="battle-placement-hint">{ALTERNATE_TURN_RULE}</p>}
 
       {!online && !scenario && !match && <nav className="battle-modes" aria-label="Режим морского боя">
         <a href="#battle" aria-current={expanded ? undefined : 'page'}>Классика</a>
@@ -544,7 +552,7 @@ export function Battle({ expanded, mission, expedition, online, onEditFleet, onC
         <strong id={online ? 'battle-title' : undefined}>{status}</strong>
         <span>{paused && !winner ? 'Матч продолжится после подключения обоих игроков.'
           : lastEntry ? ('shot' in lastEntry
-          ? `${lastEntry.side === 'player' ? 'Вы' : online ? 'Друг' : 'Бот'} · ${coordinate(lastEntry.shot.cell)} · ${SHOT_NAMES[lastEntry.shot.result]}`
+          ? `${lastEntry.side === 'player' ? 'Вы' : online ? 'Друг' : collectionEvent?.opponent ?? 'Бот'} · ${coordinate(lastEntry.shot.cell)} · ${SHOT_NAMES[lastEntry.shot.result]}`
           : lastEntry.message)
           : playerVisible ? 'Для выстрела откройте вражеские воды.' : mission?.tutorialHint ?? 'Выберите клетку.'}</span>
       </div>}
@@ -630,8 +638,9 @@ export function Battle({ expanded, mission, expedition, online, onEditFleet, onC
               onClick={() => online.send({ kind: 'rematch', round: online.room.round })}>
               <RotateCcw size={17} aria-hidden="true" /> {online.room.self.rematch ? 'Ждём согласия друга' : 'Предложить реванш'}
             </button> : <button type="button" className={mission ? 'button ghost' : 'button primary'} onClick={replay}>
-              <RotateCcw size={17} aria-hidden="true" /> {mission ? 'Повторить бой' : 'Новая дуэль'}
+              <RotateCcw size={17} aria-hidden="true" /> {mission || collectionEvent ? 'Повторить бой' : 'Новая дуэль'}
             </button>}
+            {collectionEvent && <a className="button ghost" href="#events">К событию <ArrowRight size={17} aria-hidden="true" /></a>}
             {online?.room.peer?.rematch && !online.room.self.rematch && <p role="status">Друг предлагает реванш.</p>}
             {unlock && <button type="button" className="button ghost" onClick={onCollection}>В коллекцию <ArrowRight size={17} aria-hidden="true" /></button>}
           </section>}
