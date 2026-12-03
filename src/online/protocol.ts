@@ -7,12 +7,20 @@ import type { ShipModel } from '../render/catalog.ts';
 export type OnlineMode = 'classic' | 'expanded';
 export type RoomPhase = 'waiting' | 'placement' | 'battle' | 'finished' | 'closed';
 export type RoomErrorCode = 'bad_request' | 'not_found' | 'full' | 'unauthorized' | 'conflict'
-  | 'invalid_fleet' | 'deck_mismatch' | 'peer_offline' | 'invalid_action' | 'capacity' | 'unavailable';
+  | 'invalid_fleet' | 'deck_mismatch' | 'peer_offline' | 'invalid_action' | 'reaction_cooldown' | 'capacity' | 'unavailable';
+
+export type ReactionKind = 'greeting' | 'nice-shot' | 'good-game' | 'thanks';
+export type RoomReaction = { id: number; kind: ReactionKind };
+
+export function isReactionKind(value: unknown): value is ReactionKind {
+  return value === 'greeting' || value === 'nice-shot' || value === 'good-game' || value === 'thanks';
+}
 
 export type RoomCommand =
   | { kind: 'ready'; round: number; ships: Ship[]; loadout?: FleetLoadout }
   | { kind: 'unready'; round: number }
   | { kind: 'action'; round: number; revision: number; action: ExpandedAction }
+  | { kind: 'reaction'; round: number; reaction: ReactionKind }
   | { kind: 'rematch'; round: number }
   | { kind: 'leave' };
 
@@ -37,6 +45,7 @@ export type RoomView = {
   self: RoomSeat & { ships?: Ship[]; loadout?: FleetLoadout };
   peer: RoomSeat & { connected: boolean; decks?: number } | null;
   matchmaking?: { decks?: number };
+  reactions?: { self?: RoomReaction; peer?: RoomReaction; canSend: boolean };
   battle?: RoomBattle;
 };
 

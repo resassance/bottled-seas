@@ -38,7 +38,8 @@ export function FriendsRoom({ inviteCode, matchmaking }: { inviteCode?: string; 
     return <Search decks={deckCount(loadout)} onMatch={acceptSession} roomError={lobby.error} />;
   }
 
-  return <FriendsLobby {...lobby} room={room} inviteCode={inviteCode} onLeave={() => {
+  return <FriendsLobby {...lobby} room={room} inviteCode={inviteCode}
+    onReaction={(reaction) => send({ kind: 'reaction', round, reaction })} onLeave={() => {
     setEditingFleet(false);
     lobby.onLeave();
   }}>

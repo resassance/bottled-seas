@@ -70,6 +70,98 @@ test('room credentials are independent and an invitation admits only one guest',
   assert.throws(() => rooms.join('bad!'), rejects('bad_request'));
 });
 
+test('room reactions require active seats, an authenticated sender and a predefined phrase', () => {
+  let now = 0;
+  const rooms = createRooms({ now: () => now });
+  const host = rooms.create('classic');
+  const outsider = rooms.create('classic');
+  const reaction = { kind: 'reaction', round: 1, reaction: 'greeting' };
+  assert.equal(host.room.reactions, undefined);
+  assert.throws(() => send(rooms, host, reaction), rejects('peer_offline'));
+
+  const guest = rooms.join(host.code);
+  assert.equal(guest.room.reactions?.canSend, true);
+  assert.throws(() => rooms.command(host.code, outsider.token, reaction), rejects('unauthorized'));
+  assert.throws(() => send(rooms, host, { ...reaction, reaction: 'custom phrase' }), rejects('bad_request'));
+  assert.equal(read(rooms, guest).reactions?.peer, undefined);
+
+  now = 8000;
+  assert.equal(read(rooms, host).reactions?.canSend, false);
+  assert.throws(() => send(rooms, host, reaction), rejects('peer_offline'));
+  assert.equal(read(rooms, guest).reactions?.canSend, true);
+  assert.equal(send(rooms, guest, { kind: 'leave' }).reactions, undefined);
+  assert.throws(() => send(rooms, host, reaction), rejects('conflict'));
+});
+
+test('room reactions are rate limited per seat and removed from the view at expiry', () => {
+  let now = 0;
+  const rooms = createRooms({ now: () => now });
+  const host = rooms.create('classic');
+  const guest = rooms.join(host.code);
+  const greeting = { kind: 'reaction', round: 1, reaction: 'greeting' };
+  const hostView = send(rooms, host, greeting);
+  const greetingEvent = hostView.reactions?.self;
+  assert.deepEqual(greetingEvent, { id: 1, kind: 'greeting' });
+  assert.equal(hostView.reactions?.canSend, false);
+  assert.deepEqual(read(rooms, guest).reactions?.peer, greetingEvent);
+
+  const reply = send(rooms, guest, { ...greeting, reaction: 'thanks' });
+  assert.deepEqual(reply.reactions?.self, { id: 2, kind: 'thanks' });
+  assert.deepEqual(reply.reactions?.peer, greetingEvent);
+  now = 2999;
+  assert.throws(() => send(rooms, host, greeting), rejects('reaction_cooldown'));
+  assert.deepEqual(read(rooms, guest).reactions?.peer, greetingEvent);
+
+  now = 3000;
+  assert.equal(read(rooms, host).reactions?.canSend, true);
+  const next = send(rooms, host, { ...greeting, reaction: 'nice-shot' });
+  assert.deepEqual(next.reactions?.self, { id: 3, kind: 'nice-shot' });
+  now = 6000;
+  const current = read(rooms, host);
+  assert.equal(current.reactions?.peer, undefined);
+  assert.deepEqual(current.reactions?.self, next.reactions?.self);
+  assert.equal(read(rooms, guest).reactions?.self, undefined);
+  now = 9000;
+  assert.equal(read(rooms, host).reactions?.self, undefined);
+});
+
+test('an out-of-turn reaction preserves the pending shot revision and the hidden battle projection', () => {
+  const { rooms, host, guest } = setUp('expanded');
+  const before = read(rooms, host);
+  const guestBefore = read(rooms, guest);
+  const reaction = send(rooms, guest, { kind: 'reaction', round: 1, reaction: 'nice-shot' });
+  assert.equal(reaction.revision, before.revision);
+  assert.deepEqual(reaction.battle, guestBefore.battle);
+  const hostView = read(rooms, host);
+  assert.deepEqual(hostView.battle, before.battle);
+  assert.deepEqual(hostView.reactions?.peer, reaction.reactions?.self);
+  const shot = send(rooms, host, {
+    kind: 'action', round: 1, revision: before.revision, action: { kind: 'shot', cell: shipCells(expandedEnemy[1]!)[0] },
+  });
+  assert.equal(shot.revision, before.revision + 1);
+  assert.equal(shot.battle?.enemy.shots[0]?.result, 'hit');
+  assert.deepEqual(shot.battle?.enemy.ships, []);
+  assert.deepEqual(shot.reactions?.peer, reaction.reactions?.self);
+});
+
+test('the rematch resets reactions and rejects delivery into a different round', () => {
+  const { rooms, host, guest } = setUp();
+  for (const cell of classicEnemy.flatMap(shipCells)) play(rooms, host, { kind: 'shot', cell });
+  const reaction = { kind: 'reaction', round: 1, reaction: 'good-game' };
+  const finished = send(rooms, guest, reaction);
+  assert.equal(finished.phase, 'finished');
+  assert.equal(finished.reactions?.self?.kind, 'good-game');
+  send(rooms, host, { kind: 'rematch', round: 1 });
+  const replay = send(rooms, guest, { kind: 'rematch', round: 1 });
+  assert.equal(replay.round, 2);
+  assert.equal(replay.phase, 'placement');
+  assert.deepEqual(replay.reactions, { canSend: true });
+  assert.deepEqual(read(rooms, host).reactions, replay.reactions);
+  assert.throws(() => send(rooms, guest, reaction), rejects('conflict'));
+  const next = send(rooms, guest, { ...reaction, round: 2 });
+  assert.ok(next.reactions!.self!.id > finished.reactions!.self!.id);
+});
+
 test('a captain can ready while waiting and only sees their own saved fleet', () => {
   const rooms = createRooms();
   const host = rooms.create('classic');

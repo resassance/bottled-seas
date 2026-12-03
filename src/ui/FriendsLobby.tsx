@@ -2,7 +2,8 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Anchor, ArrowRight, Check, Compass, Copy, Link, LogOut, RadioTower, ShipWheel, Swords, WifiOff,
 } from 'lucide-react';
-import { roomCode, validRoomCode, type OnlineMode, type RoomView } from '../online/protocol.ts';
+import { roomCode, validRoomCode, type OnlineMode, type ReactionKind, type RoomView } from '../online/protocol.ts';
+import { MatchReactions } from './MatchReactions.tsx';
 import './friends.css';
 
 type Connection = 'connecting' | 'online' | 'offline';
@@ -18,6 +19,7 @@ type Props = {
   onJoin: (code: string) => void;
   onLeave: () => void;
   onRetry: () => void;
+  onReaction: (reaction: ReactionKind) => void;
   children?: ReactNode;
 };
 
@@ -136,8 +138,8 @@ function LobbyEntrance({ inviteCode, connection, busy, error, onCreate, onJoin, 
   </section>;
 }
 
-function ActiveRoom({ room, connection, busy, error, onLeave, onRetry, children }:
-  Pick<Props, 'connection' | 'busy' | 'error' | 'onLeave' | 'onRetry' | 'children'> & { room: RoomView }) {
+function ActiveRoom({ room, connection, busy, error, onLeave, onRetry, onReaction, children }:
+  Pick<Props, 'connection' | 'busy' | 'error' | 'onLeave' | 'onRetry' | 'onReaction' | 'children'> & { room: RoomView }) {
   const leaveDialog = useRef<HTMLDialogElement>(null);
   const [copy, setCopy] = useState<CopyResult>();
   const mode = modes.find(({ id }) => id === room.mode)?.name;
@@ -187,6 +189,8 @@ function ActiveRoom({ room, connection, busy, error, onLeave, onRetry, children 
     </header>
     <ConnectionNotice connection={connection} busy={busy} onRetry={onRetry} active />
     {error && <p className="friends-error" role="alert">{error}</p>}
+    {room.reactions && <MatchReactions reactions={room.reactions}
+      canSend={connection === 'online' && !busy && room.reactions.canSend} onSend={onReaction} />}
     {children}
     <dialog className="friends-leave-dialog" ref={leaveDialog} aria-labelledby="friends-leave-title">
       <h2 id="friends-leave-title">Выйти из комнаты?</h2>

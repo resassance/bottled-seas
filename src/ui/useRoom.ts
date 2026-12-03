@@ -32,6 +32,13 @@ function forgetCredentials(credentials: RoomCredentials) {
   if (saved?.code === credentials.code && saved.token === credentials.token) saveCredentials();
 }
 
+function sameView(previous: RoomView | undefined, next: RoomView) {
+  return previous?.revision === next.revision && previous.peer?.connected === next.peer?.connected
+    && previous.reactions?.canSend === next.reactions?.canSend
+    && previous.reactions?.self?.id === next.reactions?.self?.id
+    && previous.reactions?.peer?.id === next.reactions?.peer?.id;
+}
+
 export function useRoom() {
   const [credentials, setCredentials] = useState(savedCredentials);
   const [room, setRoom] = useState<RoomView>();
@@ -72,10 +79,10 @@ export function useRoom() {
         try {
           const view = await requestRoom<RoomView>(code, undefined, token, controller.signal);
           if (stopped || serial !== commandSerial.current) return;
-          setRoom((current) => current?.revision === view.revision && current.peer?.connected === view.peer?.connected
-            ? current : view);
+          setRoom((current) => sameView(current, view) ? current : view);
           setConnection('online');
-          if (view.peer?.connected) setError((current) => current?.code === 'peer_offline' ? undefined : current);
+          setError((current) => (current?.code === 'peer_offline' && view.peer?.connected)
+            || (current?.code === 'reaction_cooldown' && view.reactions?.canSend) ? undefined : current);
           if (view.phase === 'closed') return;
         } catch (failure) {
           if (stopped || serial !== commandSerial.current) return;

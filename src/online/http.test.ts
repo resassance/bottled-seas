@@ -58,6 +58,36 @@ test('HTTP room lifecycle uses a distinct bearer secret for each seat', async ()
   assert.equal((JSON.parse(closed.body) as RoomView).phase, 'closed');
 });
 
+test('preset match reactions stay in the occupied room and are rate limited per seat', async (t) => {
+  const handler = createRoomHandler();
+  t.after(handler.close);
+  const open = await request(handler, 'POST', '/api/rooms', '{"mode":"classic"}');
+  const host = JSON.parse(open.body) as RoomSession;
+  const join = await request(handler, 'POST', '/api/rooms/join', JSON.stringify({ code: host.code }));
+  const guest = JSON.parse(join.body) as RoomSession;
+  const path = '/api/rooms/' + host.code;
+  const hostAuth = { authorization: 'Bearer ' + host.token };
+  const guestAuth = { authorization: 'Bearer ' + guest.token };
+  const payload = '{"kind":"reaction","round":1,"reaction":"greeting"}';
+
+  assert.equal((await request(handler, 'POST', path, payload)).status, 401);
+  assert.equal((await request(handler, 'POST', path, payload, { ...hostAuth, origin: 'https://elsewhere.test' })).status, 403);
+  assert.equal((await request(handler, 'POST', path, '{"kind":"reaction","round":1,"reaction":"custom text"}', hostAuth)).status, 400);
+  const sent = await request(handler, 'POST', path, payload, hostAuth);
+  assert.equal(sent.status, 200);
+  assert.equal(sent.headers['cache-control'], 'no-store');
+  const hostView = JSON.parse(sent.body) as RoomView;
+  assert.equal(hostView.revision, guest.room.revision);
+  assert.equal(hostView.reactions?.self?.kind, 'greeting');
+  const seen = JSON.parse((await request(handler, 'GET', path, undefined, guestAuth)).body) as RoomView;
+  assert.equal(seen.reactions?.peer?.id, hostView.reactions.self.id);
+  assert.equal(seen.reactions?.canSend, true);
+  const limited = await request(handler, 'POST', path, payload, hostAuth);
+  assert.equal(limited.status, 429);
+  assert.deepEqual(JSON.parse(limited.body), { error: 'reaction_cooldown' });
+  assert.equal((await request(handler, 'POST', path, payload, guestAuth)).status, 200);
+});
+
 test('the captain journal is private and accepts no submitted statistics', async () => {
   const handler = createRoomHandler();
   const path = '/api/captain';

@@ -3,15 +3,17 @@ import { FLEET, canPlace, createFleetMatch, fire, isSunk, type Cell, type Match,
 import { applyExpandedAction, createExpandedMatch, type ExpandedAction, type ExpandedEvent, type ExpandedMatch } from '../game/expanded.ts';
 import { FLEET_MAX_DECKS, FLEET_MIN_DECKS, fleetLengths, validateLoadout, type FleetLoadout } from '../game/loadout.ts';
 import type { ShipModel } from '../render/catalog.ts';
-import { roomCode, validRoomCode, type MatchmakingPreferences, type OnlineMode, type RoomBattle, type RoomErrorCode, type RoomPhase, type RoomSession, type RoomView } from './protocol.ts';
+import { isReactionKind, roomCode, validRoomCode, type MatchmakingPreferences, type OnlineMode, type RoomBattle, type RoomErrorCode, type RoomPhase, type RoomReaction, type RoomSession, type RoomView } from './protocol.ts';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PRESENCE_MS = 8_000;
+const REACTION_COOLDOWN_MS = 3_000;
+const REACTION_VISIBLE_MS = 6_000;
 const ROOM_TTL_MS = 2 * 60 * 60 * 1_000;
 const MAX_ROOMS = 256;
 
 type Ready = { ships: Ship[]; loadout?: FleetLoadout; decks: number };
-type Seat = { token: string; seenAt: number; ready?: Ready; rematch: boolean; captain?: string };
+type Seat = { token: string; seenAt: number; ready?: Ready; rematch: boolean; captain?: string; reaction?: RoomReaction & { sentAt: number } };
 type Game = { match: Match; events: ExpandedEvent[] } | ExpandedMatch;
 type RecordResult = (id: string, winner: string, loser: string) => void;
 type Captains = readonly [string | undefined, string | undefined];
@@ -21,6 +23,7 @@ type Room = {
   mode: OnlineMode;
   round: number;
   revision: number;
+  reactionId: number;
   seats: { player: Seat; enemy?: Seat };
   touchedAt: number;
   game?: Game;
@@ -113,6 +116,15 @@ function connected(seat: Seat, now: number): boolean {
   return now - seat.seenAt < PRESENCE_MS;
 }
 
+function reactionCoolingDown(seat: Seat, now: number): boolean {
+  return Boolean(seat.reaction && now - seat.reaction.sentAt < REACTION_COOLDOWN_MS);
+}
+
+function visibleReaction(seat: Seat, now: number): RoomReaction | undefined {
+  const reaction = seat.reaction;
+  if (reaction && now - reaction.sentAt < REACTION_VISIBLE_MS) return { id: reaction.id, kind: reaction.kind };
+}
+
 function phase(room: Room): RoomPhase {
   if (room.closed) return 'closed';
   if (!room.seats.enemy) return 'waiting';
@@ -202,6 +214,9 @@ function battleView(game: Game, viewer: Side): RoomBattle {
 function snapshot(room: Room, viewer: Side, now: number): RoomView {
   const own = room.seats[viewer]!;
   const peer = room.seats[opposite(viewer)];
+  const peerConnected = Boolean(peer && connected(peer, now));
+  const ownReaction = visibleReaction(own, now);
+  const peerReaction = peer && visibleReaction(peer, now);
   const { code, mode, revision, round } = room;
   return structuredClone({
     code, mode, revision, round, phase: phase(room),
@@ -212,9 +227,16 @@ function snapshot(room: Room, viewer: Side, now: number): RoomView {
       ...(own.ready?.loadout ? { loadout: own.ready.loadout } : {}),
     },
     peer: peer ? {
-      ready: Boolean(peer.ready), rematch: peer.rematch, connected: connected(peer, now),
+      ready: Boolean(peer.ready), rematch: peer.rematch, connected: peerConnected,
       ...(mode === 'expanded' && peer.ready ? { decks: peer.ready.decks } : {}),
     } : null,
+    ...(peer && !room.closed ? {
+      reactions: {
+        canSend: peerConnected && !reactionCoolingDown(own, now),
+        ...(ownReaction ? { self: ownReaction } : {}),
+        ...(peerReaction ? { peer: peerReaction } : {}),
+      },
+    } : {}),
     ...(room.game ? { battle: battleView(room.game, viewer) } : {}),
   });
 }
@@ -242,7 +264,7 @@ function accept(room: Room, side: Side, data: unknown, now: number, onResult?: R
     }
     return;
   }
-  if (input.kind !== 'ready' && input.kind !== 'unready' && input.kind !== 'action' && input.kind !== 'rematch') {
+  if (input.kind !== 'ready' && input.kind !== 'unready' && input.kind !== 'action' && input.kind !== 'rematch' && input.kind !== 'reaction') {
     throw new RoomError('bad_request');
   }
   if (!integer(input.round) || input.round < 1) throw new RoomError('bad_request');
@@ -250,6 +272,14 @@ function accept(room: Room, side: Side, data: unknown, now: number, onResult?: R
   const seat = room.seats[side]!;
   const peer = room.seats[opposite(side)];
   switch (input.kind) {
+    case 'reaction': {
+      if (!isReactionKind(input.reaction)) throw new RoomError('bad_request');
+      if (!peer || !connected(peer, now)) throw new RoomError('peer_offline');
+      if (reactionCoolingDown(seat, now)) throw new RoomError('reaction_cooldown');
+      room.reactionId++;
+      seat.reaction = { id: room.reactionId, kind: input.reaction, sentAt: now };
+      return;
+    }
     case 'ready': {
       if (room.game) throw new RoomError('conflict');
       const ready = readReady(room.mode, input);
@@ -291,6 +321,7 @@ function accept(room: Room, side: Side, data: unknown, now: number, onResult?: R
         delete room.game;
         for (const captain of [seat, peer]) {
           delete captain.ready;
+          delete captain.reaction;
           captain.rematch = false;
         }
       }
@@ -339,7 +370,7 @@ export function createRooms({ now = Date.now, onResult }: { now?: () => number; 
         seats.enemy = newSeat(time, captains?.[1]);
       } while (seats.enemy.token === seats.player.token);
     }
-    const room = { id: randomUUID(), code, mode, round: 1, revision: 0, seats, touchedAt: time, matchmaking, closed: false };
+    const room = { id: randomUUID(), code, mode, round: 1, revision: 0, reactionId: 0, seats, touchedAt: time, matchmaking, closed: false };
     rooms.set(code, room);
     return room;
   }

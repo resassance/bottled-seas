@@ -27,6 +27,7 @@ const ERROR_STATUS: Record<RoomErrorCode, number> = {
   deck_mismatch: 422,
   peer_offline: 409,
   invalid_action: 422,
+  reaction_cooldown: 429,
   capacity: 503,
   unavailable: 503,
 };
