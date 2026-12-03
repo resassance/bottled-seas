@@ -8,7 +8,7 @@ import type { ShipModel } from '../render/catalog.ts';
 import type { Metrics } from '../render/renderer.ts';
 import { useStage } from './useStage.ts';
 
-type ExhibitProps = { model: ShipModel; bottled: boolean; workshop?: boolean };
+type ExhibitProps = { model: ShipModel; bottled: boolean; workshop?: boolean; biome?: ExhibitBiome };
 type View = Omit<ExhibitProps, 'workshop'> & { biome: ExhibitBiome };
 type Point = { x: number; y: number };
 
@@ -57,9 +57,9 @@ function initializer(workshop: boolean) {
 const startWorkshop = initializer(true);
 const startMuseum = initializer(false);
 
-export function ExhibitView({ model, bottled, workshop = false }: ExhibitProps) {
+export function ExhibitView({ model, bottled, workshop = false, biome: exhibitBiome }: ExhibitProps) {
   const settings = useProfile((store) => store.profile.settings);
-  const biome = useProfile((store) => workshop ? 'cove' : store.profile.biome);
+  const biome = useProfile((store) => workshop ? 'cove' : exhibitBiome ?? store.profile.biome);
   const value = useMemo(() => ({ model, bottled, biome }), [model, bottled, biome]);
   const { canvas, stage, metrics, unavailable } = useStage(workshop ? startWorkshop : startMuseum, value, settings);
   const pointers = useRef(new Map<number, Point>());

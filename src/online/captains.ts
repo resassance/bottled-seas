@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { validCaptainKey, type CaptainStats } from './protocol.ts';
 import { createCrew } from './crew.ts';
+import { createShowcases } from './showcases.ts';
 
 function captainId(secret: string) {
   return createHash('sha256').update(secret).digest('hex');
@@ -10,6 +11,7 @@ function captainId(secret: string) {
 export function createCaptains(filename = ':memory:') {
   const database = new DatabaseSync(filename, { enableForeignKeyConstraints: true });
   let crew: ReturnType<typeof createCrew>;
+  let showcases: ReturnType<typeof createShowcases>;
   try {
     database.exec(`
       PRAGMA busy_timeout = 1000;
@@ -23,6 +25,7 @@ export function createCaptains(filename = ':memory:') {
       CREATE INDEX IF NOT EXISTS captain_losses ON captain_results (loser);
     `);
     crew = createCrew(database);
+    showcases = createShowcases(database);
   } catch (error) {
     database.close();
     throw error;
@@ -37,13 +40,16 @@ export function createCaptains(filename = ':memory:') {
   `);
   const findResult = database.prepare('SELECT winner, loser FROM captain_results WHERE id = ?');
 
+  function statistics(id: string): CaptainStats {
+    const { wins, losses } = readStats.get(id, id) as { wins: number; losses: number };
+    return { played: wins + losses, wins, losses, points: wins * 2 + losses };
+  }
+
   return {
-    crew,
+    crew, showcases, statistics,
     read(secret: string): CaptainStats {
       if (!validCaptainKey(secret)) throw new Error('Invalid captain key');
-      const id = captainId(secret);
-      const { wins, losses } = readStats.get(id, id) as { wins: number; losses: number };
-      return { played: wins + losses, wins, losses, points: wins * 2 + losses };
+      return statistics(captainId(secret));
     },
     identify(secret: string): string | undefined {
       return validCaptainKey(secret) ? captainId(secret) : undefined;

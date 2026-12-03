@@ -24,6 +24,7 @@ import { ExhibitView } from './ExhibitView.tsx';
 import { FleetSetup } from './FleetSetup.tsx';
 import { FriendsRoom } from './FriendsRoom.tsx';
 import { Settings } from './Settings.tsx';
+import { ShowcaseScreen } from './ShowcaseScreen.tsx';
 
 const NAV = [
   { id: 'workshop', label: 'Мастерская', icon: Compass },
@@ -35,6 +36,10 @@ const NAV = [
 
 function currentRoute() {
   const [hash, section, id, extra] = location.hash.slice(1).split('/');
+  if (hash === 'crew' && section === 'showcase' && !id) return { page: 'showcase' as const };
+  if (hash === 'crew' && section === 'profile' && id && !extra && /^[A-F0-9]{12}$/i.test(id)) {
+    return { page: 'crew-profile' as const, captainCode: id.toUpperCase() };
+  }
   if (hash === 'online' || hash === 'captain' || hash === 'crew') return { page: hash };
   if (hash === 'friends') {
     const code = roomCode(section ?? '');
@@ -126,12 +131,14 @@ export function App() {
   const isWorkshop = page === 'workshop';
   const isExpanded = page === 'expanded' || page === 'shipyard';
   const network = page === 'friends' || page === 'online' ? page : undefined;
-  const activeNav = isExpanded || network || page === 'captain' || page === 'crew' ? 'battle'
+  const isShowcase = page === 'showcase' || page === 'crew-profile';
+  const activeNav = isExpanded || network || page === 'captain' || page === 'crew' || isShowcase ? 'battle'
     : page === 'bottles' ? 'collection' : page === 'expeditions' || page === 'events' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
     : page === 'expeditions' ? route.leg ? ['expeditions', 'Экспедиции'] : ['campaign', 'Кампания']
     : page === 'events' ? route.event ? ['events', 'События'] : ['campaign', 'Кампания']
     : page === 'bottles' ? ['collection', 'Коллекция']
+    : isShowcase ? ['crew', 'Друзья']
     : page === 'captain' || page === 'crew' ? ['online', 'Сетевой бой'] : ['workshop', 'Мастерская'];
 
   return <div className={isWorkshop ? 'app-layout stage-layout' : 'app-layout'}>
@@ -151,6 +158,7 @@ export function App() {
       {network && <FriendsRoom inviteCode={route.inviteCode} matchmaking={network === 'online'} />}
       {page === 'captain' && <CaptainLog />}
       {page === 'crew' && <CrewScreen />}
+      {isShowcase && <ShowcaseScreen key={route.captainCode ?? 'own'} code={route.captainCode} />}
       {page === 'campaign' && !mission && <Campaign key={showReward ?? 'map'} progress={progress} unlocked={unlocked} showReward={showReward}
         onSeen={markSeen} onClaim={claimReward} onInspect={inspect}
         onStart={(id) => { location.hash = `campaign/battle/${id}`; }} />}
@@ -178,7 +186,7 @@ export function App() {
     </nav>}
 
     {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg ?? route.event}
-      alternateTurns={Boolean(route.event)} network={page === 'captain' || page === 'crew' ? 'online' : network} onClose={() => setRules(false)} />}
+      alternateTurns={Boolean(route.event)} network={page === 'captain' || page === 'crew' || isShowcase ? 'online' : network} onClose={() => setRules(false)} />}
   </div>;
 }
 

@@ -109,6 +109,50 @@ test('friends confirm each other and enter an invitation with different room key
   assert.equal(read(await request(handler, 'GET', path, undefined, guest)).crew.invites.length, 0);
 });
 
+test('a published showcase is visible only to confirmed friends and can be hidden', async (t) => {
+  const handler = createRoomHandler();
+  t.after(handler.close);
+  const headers = (digit: string) => ({ authorization: 'Bearer ' + digit.repeat(64) });
+  const owner = headers('a');
+  const friend = headers('b');
+  const stranger = headers('c');
+  const postCrew = async (identity: typeof owner, command: CrewCommand) => {
+    const response = await request(handler, 'POST', '/api/crew', JSON.stringify(command), identity);
+    assert.equal(response.status, 200);
+    return JSON.parse(response.body) as CrewResponse;
+  };
+  const { code, name } = (await postCrew(owner, { kind: 'open' })).crew.self;
+  const friendCode = (await postCrew(friend, { kind: 'open' })).crew.self.code;
+  const profilePath = '/api/crew/profile/' + code;
+  const showcasePath = '/api/crew/showcase';
+  const share = (value: unknown) => request(handler, 'POST', showcasePath, JSON.stringify({ showcase: value }), owner);
+  const favorite = { favorite: 'schooner', ships: ['schooner', 'rowboat'], biome: 'reef' };
+
+  assert.equal((await request(handler, 'GET', showcasePath)).status, 401);
+  assert.deepEqual(JSON.parse((await request(handler, 'GET', showcasePath, undefined, owner)).body), { showcase: null });
+  assert.equal((await share({ ...favorite, points: 9000 })).status, 400);
+  assert.equal((await share(favorite)).status, 200);
+  assert.equal((await request(handler, 'GET', profilePath, undefined, stranger)).status, 404);
+
+  await postCrew(friend, { kind: 'request', code });
+  assert.equal((await request(handler, 'GET', profilePath, undefined, friend)).status, 404);
+  await postCrew(owner, { kind: 'accept', code: friendCode });
+  const visible = await request(handler, 'GET', profilePath, undefined, friend);
+  assert.equal(visible.status, 200);
+  assert.equal(visible.headers['cache-control'], 'no-store');
+  assert.deepEqual(JSON.parse(visible.body), {
+    captain: { code, name }, showcase: favorite, stats: { played: 0, wins: 0, losses: 0, points: 0 },
+  });
+  assert.equal((await request(handler, 'GET', profilePath, undefined, { ...friend, origin: 'https://elsewhere.test' })).status, 403);
+  assert.equal((await share(null)).status, 200);
+  assert.deepEqual(JSON.parse((await request(handler, 'GET', profilePath, undefined, friend)).body), {
+    captain: { code, name }, showcase: null,
+  });
+  assert.equal((await share(favorite)).status, 200);
+  await postCrew(owner, { kind: 'remove', code: friendCode });
+  assert.equal((await request(handler, 'GET', profilePath, undefined, friend)).status, 404);
+});
+
 test('HTTP rejects cross-origin changes, malformed input and oversized requests', async () => {
   const handler = createRoomHandler();
   const root = '/api/rooms';

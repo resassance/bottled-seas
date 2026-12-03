@@ -97,6 +97,7 @@ function CaptainCard({ captain, contacts, disabled, onCommand }: {
       </div>
       {code === captain.code && <p className="crew-note" role="status">Введите код друга.</p>}
     </form>
+    <a href="#crew/showcase" className="button ghost">Моя витрина <ArrowRight size={16} aria-hidden="true" /></a>
   </section>;
 }
 
@@ -203,6 +204,9 @@ function FriendsList({ friends, invites, disabled, canDuel, onCommand }: {
                 <button type="button" className="crew-text-action" onClick={() => setInviteCode(undefined)}>Отмена</button>
               </div>
             </form> : <div className="crew-actions">
+              <a href={`#crew/profile/${captain.code}`} className="button ghost" aria-label={`Профиль ${captain.name}`}>
+                Профиль <ArrowRight size={16} aria-hidden="true" />
+              </a>
               <button type="button" className="button ghost" disabled={!canDuel || hasInvite} onClick={() => {
                 setInviteCode(captain.code);
                 setRemoveCode(undefined);

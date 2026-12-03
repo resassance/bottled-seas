@@ -6,13 +6,15 @@ import { createCaptains } from './captains.ts';
 import { createCrewInvites } from './crew-invites.ts';
 import { createMatchmaking } from './matchmaking.ts';
 import { roomCode, validCaptainKey, validMatchmakingToken, validRoomCode } from './protocol.ts';
-import type { CrewResponse, MatchmakingPreferences, RoomErrorCode, RoomSession } from './protocol.ts';
+import type { CrewProfile, CrewResponse, MatchmakingPreferences, RoomErrorCode, RoomSession } from './protocol.ts';
 import { createRooms, RoomError } from './rooms.ts';
 
 const API = '/api/rooms';
 const MATCHMAKING_API = '/api/matchmaking';
 const CAPTAIN_API = '/api/captain';
 const CREW_API = '/api/crew';
+const SHOWCASE_API = CREW_API + '/showcase';
+const PROFILE_API = CREW_API + '/profile/';
 const MAX_BODY_BYTES = 8 * 1024;
 
 const ERROR_STATUS: Record<RoomErrorCode, number> = {
@@ -105,7 +107,7 @@ export function captainDatabasePath() {
 
 export function createRoomHandler(options: { publicOrigin?: string; captainDatabase?: string } = {}) {
   const captains = createCaptains(options.captainDatabase);
-  const { crew } = captains;
+  const { crew, showcases } = captains;
   const rooms = createRooms({ onResult: (id, winner, loser) => captains.record(id, winner, loser) });
   const matchmaking = createMatchmaking(rooms);
   const invites = createCrewInvites(rooms, (a, b) => crew.friends(a, b));
@@ -120,9 +122,10 @@ export function createRoomHandler(options: { publicOrigin?: string; captainDatab
     return { crew: { ...contacts, invites: invitationList }, session };
   }
 
-  async function handleCrew(request: IncomingMessage, response: ServerResponse, token?: string) {
-    if (request.method !== 'GET' && request.method !== 'POST') {
-      reply(response, 405, { error: 'bad_request' }, { allow: 'GET, POST' });
+  async function handleCrew(request: IncomingMessage, response: ServerResponse, path: string, token?: string) {
+    const readProfile = path.startsWith(PROFILE_API);
+    if (request.method !== 'GET' && (request.method !== 'POST' || readProfile)) {
+      reply(response, 405, { error: 'bad_request' }, { allow: readProfile ? 'GET' : 'GET, POST' });
       return;
     }
     if (!sameOrigin(request, publicOrigin)) {
@@ -132,6 +135,32 @@ export function createRoomHandler(options: { publicOrigin?: string; captainDatab
     const captain = token && captains.identify(token);
     if (!captain) {
       reply(response, 401, { error: 'unauthorized' });
+      return;
+    }
+    if (readProfile) {
+      const friend = crew.lookup(path.slice(PROFILE_API.length));
+      if (!friend || !crew.friends(captain, friend.id)) throw new RoomError('not_found');
+      const { id, ...identity } = friend;
+      const showcase = showcases.read(id);
+      const profile: CrewProfile = { captain: identity, showcase };
+      if (showcase) profile.stats = captains.statistics(id);
+      reply(response, 200, profile);
+      return;
+    }
+    if (path === SHOWCASE_API) {
+      if (request.method === 'GET') {
+        reply(response, 200, { showcase: showcases.read(captain) });
+        return;
+      }
+      const body = await readBody(request);
+      if (Object.keys(body).length !== 1 || !Object.hasOwn(body, 'showcase')) throw new RoomError('bad_request');
+      if (body.showcase === null) {
+        showcases.hide(captain);
+        reply(response, 200, { showcase: null });
+      } else {
+        crew.open(captain);
+        reply(response, 200, { showcase: showcases.save(captain, body.showcase) });
+      }
       return;
     }
     if (request.method === 'GET') {
@@ -159,7 +188,7 @@ export function createRoomHandler(options: { publicOrigin?: string; captainDatab
 
   async function handle(request: IncomingMessage, response: ServerResponse, path: string) {
     const token = /^Bearer ([a-z\d_-]{1,128})$/i.exec(request.headers.authorization ?? '')?.[1];
-    if (path === CREW_API) return handleCrew(request, response, token);
+    if (path === CREW_API || path === SHOWCASE_API || path.startsWith(PROFILE_API)) return handleCrew(request, response, path, token);
     if (path === CAPTAIN_API) {
       if (request.method !== 'GET') reply(response, 405, { error: 'bad_request' }, { allow: 'GET' });
       else if (!sameOrigin(request, publicOrigin)) reply(response, 403, { error: 'unauthorized' });
@@ -228,7 +257,7 @@ export function createRoomHandler(options: { publicOrigin?: string; captainDatab
 
   function middleware(request: IncomingMessage, response: ServerResponse, next: () => void) {
     const path = request.url?.split('?', 1)[0] ?? '';
-    if (path !== CREW_API && path !== CAPTAIN_API && path !== API && !path.startsWith(API + '/')
+    if (path !== CREW_API && path !== SHOWCASE_API && !path.startsWith(PROFILE_API) && path !== CAPTAIN_API && path !== API && !path.startsWith(API + '/')
       && path !== MATCHMAKING_API && !path.startsWith(MATCHMAKING_API + '/')) {
       next();
       return;

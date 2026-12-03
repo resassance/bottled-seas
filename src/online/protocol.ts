@@ -1,6 +1,7 @@
 import type { Board, Cell, Match, Ship, Side } from '../game/classic.ts';
 import type { ExpandedAction, ExpandedEvent } from '../game/expanded.ts';
 import type { FleetLoadout } from '../game/loadout.ts';
+import type { ExhibitBiome } from '../render/biomes.ts';
 import type { ShipModel } from '../render/catalog.ts';
 
 export type OnlineMode = 'classic' | 'expanded';
@@ -56,6 +57,8 @@ export type CrewCommand = { kind: 'open' }
   | { kind: 'invite'; code: string; mode: OnlineMode }
   | { kind: 'join' | 'dismiss'; id: string };
 export type CrewResponse = { crew: CrewView; session?: RoomSession };
+export type CrewShowcase = { favorite: ShipModel; ships: ShipModel[]; biome: ExhibitBiome };
+export type CrewProfile = { captain: CrewCaptain; showcase: CrewShowcase | null; stats?: CaptainStats };
 
 export function validCaptainKey(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
