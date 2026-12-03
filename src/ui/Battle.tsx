@@ -10,6 +10,8 @@ import {
 import type { Board, Cell, Difficulty, Match, Orientation, Ship, Shot, Side } from '../game/classic.ts';
 import { startMission } from '../game/campaign.ts';
 import type { Mission } from '../game/campaign.ts';
+import { fireChallenge, startChallengeBattle } from '../game/challenges.ts';
+import type { Challenge } from '../game/challenges.ts';
 import { TURN_RULE_TEXT, startCollectionEvent } from '../game/collection-events.ts';
 import type { CollectionEvent } from '../game/collection-events.ts';
 import { startExpeditionBattle } from '../game/expeditions.ts';
@@ -46,15 +48,15 @@ function occupiedBy(ships: Ship[], cell: Cell) {
   return ships.find(ship => shipCells(ship).some(deck => cellIndex(deck) === index));
 }
 
-function shoot(session: Session, side: Side, cell: Cell): Session {
-  const next = fire(session.match, side, cell);
+function shoot(session: Session, side: Side, cell: Cell, challenge?: Challenge): Session {
+  const next = challenge ? fireChallenge(challenge, session.match, side, cell) : fire(session.match, side, cell);
   if (next === session.match) return session;
   const shot = (side === 'player' ? next.enemy : next.player).shots.at(-1)!;
   return { match: next, log: [...session.log, { side, shot }] };
 }
 
-function perform(session: Session, side: Side, action: ExpandedAction): Session {
-  if (!session.expanded) return action.kind === 'shot' ? shoot(session, side, action.cell) : session;
+function perform(session: Session, side: Side, action: ExpandedAction, challenge?: Challenge): Session {
+  if (!session.expanded) return action.kind === 'shot' ? shoot(session, side, action.cell, challenge) : session;
   const expanded = applyExpandedAction(session.expanded, side, action);
   if (expanded === session.expanded) return session;
   return { match: expanded.match, log: [...session.log, ...logEntries(expanded.events.slice(session.expanded.events.length))], expanded };
@@ -204,14 +206,15 @@ function ShotLog({ log }: { log: BattleEntry[] }) {
   );
 }
 
-export function Battle({ expanded, mission, expedition, collectionEvent, online, onEditFleet, onCollection }: {
+export function Battle({ expanded, mission, expedition, collectionEvent, challenge, online, onEditFleet, onCollection }: {
   expanded: boolean; mission?: Mission; expedition?: { leg: ExpeditionLeg; ticket: ExpeditionTicket };
-  collectionEvent?: CollectionEvent;
+  collectionEvent?: CollectionEvent; challenge?: Challenge;
   online?: OnlineBattle; onEditFleet?: () => void; onCollection?: () => void;
 }) {
   const recordMatch = useProfile(state => state.recordMatch);
   const recordCampaignMatch = useProfile(state => state.recordCampaignMatch);
   const recordCollectionEvent = useProfile(state => state.recordCollectionEvent);
+  const recordChallenge = useProfile(state => state.recordChallenge);
   const recordExpeditionMatch = useProfile(state => state.recordExpeditionMatch);
   const claimed = useProfile(state => mission ? state.profile.campaign.claimed.includes(mission.id) : false);
   const motion = useProfile(state => state.profile.settings.motion);
@@ -219,7 +222,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
   const localLoadout = useProfile(state => state.profile.loadout);
   const remote = online?.room.battle;
   const loadout = remote?.expanded?.loadout ?? online?.room.self.loadout ?? localLoadout;
-  const scenario = mission ?? expedition?.leg ?? collectionEvent;
+  const scenario = mission ?? expedition?.leg ?? collectionEvent ?? challenge;
   const turnRule = collectionEvent?.turnRule ?? expedition?.leg.turnRule;
   const ticket = expedition?.ticket;
   const fleet = useMemo(() => scenario?.fleet ?? (expanded ? fleetLengths(loadout) : FLEET), [scenario, expanded, loadout]);
@@ -261,6 +264,8 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
   const selectedLength = fleet[selectedId]!;
   const ownBoard = match?.player ?? EMPTY_BOARD;
   const enemyBoard = match?.enemy ?? EMPTY_BOARD;
+  const spentShots = enemyBoard.shots.length;
+  const outOfShots = challenge && spentShots >= challenge.shotLimit;
   const ownShips = match?.player.ships ?? online?.room.self.ships ?? placement;
   const selectedAbility = activeAbility === null ? null : ABILITIES[loadout.ships[activeAbility]];
   const abilitySide: Side = selectedAbility === 'decoy' ? 'player' : 'enemy';
@@ -285,7 +290,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
   const log = useMemo(() => remote ? logEntries(remote.events) : session?.log ?? [], [remote, session?.log]);
 
   const takeAction = useCallback((previous: Session, side: Side, action: ExpandedAction) => {
-    const next = perform(previous, side, action);
+    const next = perform(previous, side, action, challenge);
     if (next === previous) return false;
     setSession(current => current === previous ? next : current);
     if (sound) {
@@ -297,7 +302,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
       }
     }
     return true;
-  }, [sound]);
+  }, [challenge, sound]);
 
   const rotate = useCallback(() => {
     if (selectedLength === 1) return;
@@ -349,13 +354,15 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
       const won = winner === 'player';
       const result = ticket ? recordExpeditionMatch(ticket, won)
         : mission ? recordCampaignMatch(mission.id, won)
-        : collectionEvent ? recordCollectionEvent(collectionEvent.id, won) : recordMatch(won);
-      void result.then((earned) => { if (current) setReward(earned); });
+        : collectionEvent ? recordCollectionEvent(collectionEvent.id, won)
+        : challenge ? won ? recordChallenge(challenge.id, spentShots) : undefined : recordMatch(won);
+      void result?.then((earned) => { if (current) setReward(earned); });
     }
     resultRef.current?.focus({ preventScroll: true });
     resultRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
     return () => { current = false; };
-  }, [winner, mission, ticket, collectionEvent, isOnline, recordCampaignMatch, recordExpeditionMatch, recordCollectionEvent, recordMatch]);
+  }, [winner, mission, ticket, collectionEvent, challenge, spentShots, isOnline,
+    recordCampaignMatch, recordExpeditionMatch, recordCollectionEvent, recordChallenge, recordMatch]);
 
   useEffect(() => {
     if (!remote) return;
@@ -503,6 +510,8 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
       setSession({ match: startExpeditionBattle(expedition.leg, placement), log: [] });
     } else if (collectionEvent) {
       setSession({ match: startCollectionEvent(collectionEvent, placement), log: [] });
+    } else if (challenge) {
+      setSession({ match: startChallengeBattle(challenge, placement), log: [] });
     } else if (mission) {
       setSession({ match: startMission(mission, placement), log: [] });
     } else if (expanded) {
@@ -535,6 +544,10 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
       </header>}
       {expedition && !match && <p className="battle-placement-hint">{expedition.leg.description}</p>}
       {turnRule && !match && <p className="battle-placement-hint">{TURN_RULE_TEXT[turnRule]}</p>}
+      {challenge && <div className="battle-challenge-info">
+        <p role="status"><strong>Осталось выстрелов</strong> {challenge.shotLimit - spentShots} из {challenge.shotLimit}</p>
+        <p>{challenge.hint}</p>
+      </div>}
 
       {!online && !scenario && !match && <nav className="battle-modes" aria-label="Режим морского боя">
         <a href="#battle" aria-current={expanded ? undefined : 'page'}>Классика</a>
@@ -557,7 +570,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
         <strong id={online ? 'battle-title' : undefined}>{status}</strong>
         <span>{paused && !winner ? 'Матч продолжится после подключения обоих игроков.'
           : lastEntry ? ('shot' in lastEntry
-          ? `${lastEntry.side === 'player' ? 'Вы' : online ? onlineOpponent : collectionEvent?.opponent ?? 'Бот'} · ${coordinate(lastEntry.shot.cell)} · ${SHOT_NAMES[lastEntry.shot.result]}`
+          ? `${lastEntry.side === 'player' ? 'Вы' : online ? onlineOpponent : collectionEvent?.opponent ?? challenge?.opponent ?? 'Бот'} · ${coordinate(lastEntry.shot.cell)} · ${SHOT_NAMES[lastEntry.shot.result]}`
           : lastEntry.message)
           : playerVisible ? 'Для выстрела откройте вражеские воды.' : mission?.tutorialHint ?? 'Выберите клетку.'}</span>
       </div>}
@@ -625,8 +638,10 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
         {match ? <aside className="battle-side">
           {winner && <section className="battle-panel battle-result" ref={resultRef} tabIndex={-1} aria-labelledby="battle-result">
             <Trophy size={27} aria-hidden="true" />
-            <h2 id="battle-result">{reward?.expedition === 'completed' ? 'Экспедиция завершена' : winner === 'player' ? 'Море за вами!' : 'Флот потоплен'}</h2>
-            <p>{winner === 'player' ? 'Вы потопили весь флот соперника.' : 'Соперник потопил все ваши корабли.'}</p>
+            <h2 id="battle-result">{reward?.expedition === 'completed' ? 'Экспедиция завершена'
+              : winner === 'player' ? challenge ? 'Испытание пройдено' : 'Море за вами!' : outOfShots ? 'Снаряды закончились' : 'Флот потоплен'}</h2>
+            <p>{winner === 'player' ? challenge ? `Потрачено ${spentShots} из ${challenge.shotLimit} выстрелов.` : 'Вы потопили весь флот соперника.'
+              : outOfShots ? 'Часть кораблей соперника осталась на плаву.' : 'Соперник потопил все ваши корабли.'}</p>
             {unlock && <p className="battle-unlock">Новый экспонат · {unlock.name}</p>}
             {reward && reward.pearls > 0 && <a className="battle-pearl-reward" href="#bottles" aria-label={`Получено жемчужин: ${reward.pearls}. К бутылкам`}>
               <Shell size={17} aria-hidden="true" /><strong>+{reward.pearls}</strong> Жемчужины <ArrowRight size={14} aria-hidden="true" />
@@ -643,8 +658,9 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
               onClick={() => online.send({ kind: 'rematch', round: online.room.round })}>
               <RotateCcw size={17} aria-hidden="true" /> {online.room.self.rematch ? `Ждём согласия ${matchmaking ? 'соперника' : 'друга'}` : 'Предложить реванш'}
             </button> : <button type="button" className={mission ? 'button ghost' : 'button primary'} onClick={replay}>
-              <RotateCcw size={17} aria-hidden="true" /> {mission || collectionEvent ? 'Повторить бой' : 'Новая дуэль'}
+              <RotateCcw size={17} aria-hidden="true" /> {challenge ? 'Повторить испытание' : mission || collectionEvent ? 'Повторить бой' : 'Новая дуэль'}
             </button>}
+            {challenge && <a className="button ghost" href="#challenges">К испытаниям <ArrowRight size={17} aria-hidden="true" /></a>}
             {collectionEvent && <a className="button ghost" href={`#events/featured/${collectionEvent.id}`}>
               К событию <ArrowRight size={17} aria-hidden="true" />
             </a>}

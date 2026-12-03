@@ -1,5 +1,7 @@
 import { findMission, missionAvailable, normalizeCampaign } from './game/campaign.ts';
 import type { CampaignProgress, MissionId } from './game/campaign.ts';
+import { findChallenge, normalizeChallengeProgress } from './game/challenges.ts';
+import type { ChallengeId } from './game/challenges.ts';
 import { findCollectionEvent, normalizeEventProgress } from './game/collection-events.ts';
 import type { CollectionEventId } from './game/collection-events.ts';
 import { creditPearls, drawBottle, normalizeEconomy } from './game/economy.ts';
@@ -29,6 +31,7 @@ export type Profile = {
   campaign: CampaignProgress;
   economy: Economy;
   expeditions: ExpeditionProgress;
+  challenges: ReturnType<typeof normalizeChallengeProgress>;
   events: CollectionEventId[];
 };
 
@@ -60,6 +63,7 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
     campaign: normalizeCampaign(undefined),
     economy: normalizeEconomy(undefined),
     expeditions: normalizeExpeditions(undefined),
+    challenges: {},
     events: [],
   };
   try {
@@ -91,6 +95,7 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
       loadout: normalizeLoadout(value.loadout, unlocked), campaign,
       economy: normalizeEconomy(value.economy),
       expeditions: normalizeExpeditions(value.expeditions),
+      challenges: normalizeChallengeProgress(value.challenges),
       events,
     };
   } catch {
@@ -144,6 +149,18 @@ export function finishCollectionEvent(profile: Profile, id: CollectionEventId, w
     ...next,
     events: [...next.events, id],
     unlocked: next.unlocked.includes(event.reward) ? next.unlocked : [...next.unlocked, event.reward],
+  };
+}
+
+export function finishChallenge(profile: Profile, id: ChallengeId, shots: number): Profile {
+  const challenge = findChallenge(id);
+  if (!challenge || normalizeChallengeProgress({ [id]: shots })[id] === undefined) return profile;
+  const best = profile.challenges[id];
+  if (best !== undefined && shots >= best) return profile;
+  return {
+    ...profile,
+    challenges: { ...profile.challenges, [id]: shots },
+    economy: best === undefined ? creditPearls(profile.economy, challenge.bonus) : profile.economy,
   };
 }
 

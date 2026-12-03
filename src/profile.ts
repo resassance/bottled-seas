@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { MissionId } from './game/campaign.ts';
+import type { ChallengeId } from './game/challenges.ts';
 import type { CollectionEventId } from './game/collection-events.ts';
 import type { BottleEntry } from './game/economy.ts';
 import { beginExpedition } from './game/expeditions.ts';
@@ -7,7 +8,7 @@ import type { ExpeditionId, ExpeditionTicket } from './game/expeditions.ts';
 import { validateLoadout } from './game/loadout.ts';
 import type { FleetLoadout } from './game/loadout.ts';
 import {
-  claimCampaignReward, decodeProfile, finishCampaignMatch, finishCollectionEvent, finishExpeditionMatch,
+  claimCampaignReward, decodeProfile, finishCampaignMatch, finishChallenge, finishCollectionEvent, finishExpeditionMatch,
   finishMatch, markCampaignSeen, openProfileBottle,
 } from './profile-data.ts';
 import type { Profile, Settings } from './profile-data.ts';
@@ -56,6 +57,7 @@ type Store = {
   recordMatch: (won: boolean) => Promise<BattleReward>;
   recordCampaignMatch: (id: MissionId, won: boolean) => Promise<BattleReward>;
   recordCollectionEvent: (id: CollectionEventId, won: boolean) => Promise<BattleReward>;
+  recordChallenge: (id: ChallengeId, shots: number) => Promise<BattleReward>;
   departExpedition: (id: ExpeditionId) => Promise<ExpeditionTicket | undefined>;
   recordExpeditionMatch: (ticket: ExpeditionTicket, won: boolean) => Promise<BattleReward>;
   markCampaignSeen: (id: MissionId) => Promise<void>;
@@ -125,6 +127,7 @@ export const useProfile = create<Store>()((set, get) => {
     recordMatch: (won) => award((profile) => finishMatch(profile, won)),
     recordCampaignMatch: (id, won) => award((profile) => finishCampaignMatch(profile, id, won)),
     recordCollectionEvent: (id, won) => award((profile) => finishCollectionEvent(profile, id, won)),
+    recordChallenge: (id, shots) => award((profile) => finishChallenge(profile, id, shots)),
     departExpedition: (id) => transact((profile) => {
       const expeditions = beginExpedition(profile.expeditions, id);
       return {

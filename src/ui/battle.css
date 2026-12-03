@@ -361,6 +361,18 @@
 .battle-placement-actions .button[aria-pressed='true'] { color: #344e3c; background: #b4d8c4; }
 .battle-placement-hint { min-height: 1.45em; margin: 0 1px; color: var(--muted); font-size: .81rem; line-height: 1.45; }
 
+.battle-challenge-info {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid #a1b993;
+  border-radius: 4px;
+  color: #315950;
+  background: #f1f4df;
+  font-size: .81rem;
+  line-height: 1.4;
+}
+
 .battle-difficulty { min-width: 0; margin: 0; padding: 0; border: 0; }
 .battle-difficulty legend { margin: 0 0 5px; padding: 0; color: var(--chart-ink); font-family: var(--serif); font-size: .9rem; }
 

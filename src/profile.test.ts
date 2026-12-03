@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishCollectionEvent, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
+import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishChallenge, finishCollectionEvent, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
 import { beginExpedition, type ExpeditionTicket } from './game/expeditions.ts';
 
 test('a damaged or unsupported save recovers a playable starter profile', () => {
@@ -145,6 +145,21 @@ test('completing the reef route after reload pays its bonus once and keeps older
     assert.equal(profile.economy.pearls, leg === 2 ? 300 : (leg + 1) * 50);
   }
   assert.deepEqual(profile.expeditions, { serial: 2, completed: { shoals: 1, reef: 1 } });
+});
+
+test('challenge best scores survive reload and only the first clear pays pearls', () => {
+  const old = decodeProfile(JSON.stringify({ version: 1, wins: 2, matches: 3, challenges: { unknown: 4, 'nine-shots': 3 } }));
+  assert.deepEqual(old.challenges, {});
+  for (const shots of [0, 3, 4.5, 10]) assert.equal(finishChallenge(old, 'nine-shots', shots), old);
+  const won = finishChallenge(old, 'nine-shots', 9);
+  assert.equal(won.challenges['nine-shots'], 9);
+  assert.equal(won.economy.pearls, 80);
+  assert.equal(won.matches, 3);
+  const restored = decodeProfile(JSON.stringify(won));
+  const improved = finishChallenge(restored, 'nine-shots', 4);
+  assert.equal(improved.challenges['nine-shots'], 4);
+  assert.equal(improved.economy.pearls, 80);
+  assert.equal(finishChallenge(improved, 'nine-shots', 8), improved);
 });
 
 test('expedition rewards follow the saved route, retry and completion only once per attempt', () => {

@@ -4,6 +4,7 @@ import {
   Settings2, ShipWheel, Swords, Telescope, Users,
 } from 'lucide-react';
 import { findMission, missionAvailable } from '../game/campaign.ts';
+import { CHALLENGES, findChallenge } from '../game/challenges.ts';
 import type { Match } from '../game/classic.ts';
 import { COLLECTION_EVENTS, TURN_RULE_TEXT, findCollectionEvent } from '../game/collection-events.ts';
 import { findExpedition } from '../game/expeditions.ts';
@@ -17,6 +18,7 @@ import { Battle } from './Battle.tsx';
 import { BottleWorkshop } from './BottleWorkshop.tsx';
 import { Campaign } from './Campaign.tsx';
 import { CaptainLog } from './CaptainLog.tsx';
+import { Challenges } from './Challenges.tsx';
 import { Collection } from './Collection.tsx';
 import { CollectionEvents } from './CollectionEvents.tsx';
 import { CrewScreen } from './CrewScreen.tsx';
@@ -57,6 +59,9 @@ function currentRoute() {
   if (hash === 'expeditions') {
     const expedition = section && !extra ? findExpedition(section) : undefined;
     return { page: 'expeditions' as const, expedition, leg: expedition?.legs.find((leg) => leg.id === id) };
+  }
+  if (hash === 'challenges') {
+    return { page: 'challenges' as const, challenge: section && !id ? findChallenge(section) : undefined };
   }
   if (hash === 'events') {
     return {
@@ -112,6 +117,7 @@ export function App() {
   const storageAvailable = useProfile((store) => store.storageAvailable);
   const progress = useProfile((store) => store.profile.campaign);
   const completedEvents = useProfile((store) => store.profile.events);
+  const challengeProgress = useProfile((store) => store.profile.challenges);
   const unlocked = useProfile((store) => store.profile.unlocked);
   const markSeen = useProfile((store) => store.markCampaignSeen);
   const claimReward = useProfile((store) => store.claimCampaignReward);
@@ -139,10 +145,11 @@ export function App() {
   const network = page === 'friends' || page === 'online' ? page : undefined;
   const isShowcase = page === 'showcase' || page === 'crew-profile';
   const activeNav = isExpanded || network || page === 'captain' || page === 'crew' || isShowcase ? 'battle'
-    : page === 'bottles' ? 'collection' : page === 'expeditions' || page === 'events' ? 'campaign' : page;
+    : page === 'bottles' ? 'collection' : page === 'expeditions' || page === 'events' || page === 'challenges' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
     : page === 'expeditions' ? route.expedition && route.leg ? [`expeditions/${route.expedition.id}`, 'Экспедиции'] : ['campaign', 'Кампания']
     : page === 'events' ? route.event ? [`events/featured/${route.event.id}`, 'События'] : ['campaign', 'Кампания']
+    : page === 'challenges' ? route.challenge ? ['challenges', 'Испытания'] : ['campaign', 'Кампания']
     : page === 'bottles' ? ['collection', 'Коллекция']
     : isShowcase ? ['crew', 'Друзья']
     : page === 'captain' || page === 'crew' ? ['online', 'Сетевой бой'] : ['workshop', 'Мастерская'];
@@ -171,6 +178,9 @@ export function App() {
       {page === 'expeditions' && (route.expedition && route.leg
         ? <VoyageBattle key={route.expedition.id + '/' + route.leg.id} route={route.expedition} leg={route.leg} />
         : <Expeditions selection={route.expedition?.id} />)}
+      {page === 'challenges' && (route.challenge
+        ? <Battle key={route.challenge.id} expanded={false} challenge={route.challenge} />
+        : <Challenges progress={challengeProgress} onStart={(id) => { location.hash = `challenges/${id}`; }} />)}
       {page === 'events' && (route.event
         ? <Battle key={route.event.id} expanded={false} collectionEvent={route.event}
           onCollection={() => { if (route.event) inspect(route.event.reward); }} />
@@ -192,7 +202,8 @@ export function App() {
       </a>)}
     </nav>}
 
-    {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg ?? describedEvent}
+    {rules && <Rules expanded={isExpanded}
+      scenario={mission ?? route.leg ?? describedEvent ?? (page === 'challenges' ? route.challenge ?? CHALLENGES[0] : undefined)}
       turnRule={describedEvent?.turnRule ?? route.leg?.turnRule}
       network={page === 'captain' || page === 'crew' || isShowcase ? 'online' : network} onClose={() => setRules(false)} />}
   </div>;
@@ -250,7 +261,7 @@ function Shipyard() {
 }
 
 function Rules({ expanded, scenario, turnRule, network, onClose }: {
-  expanded: boolean; scenario?: { title: string; size: number }; turnRule?: Match['turnRule'];
+  expanded: boolean; scenario?: { title: string; size: number; shotLimit?: number }; turnRule?: Match['turnRule'];
   network?: 'friends' | 'online'; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -277,7 +288,8 @@ function Rules({ expanded, scenario, turnRule, network, onClose }: {
       {expanded && <li>Между кораблями оставьте зазор, в том числе по диагонали. Каждый корабль может применить способность один раз, пока он на плаву.</li>}
       <li>Выберите клетку в водах соперника. {turnRule ? TURN_RULE_TEXT[turnRule]
         : 'После попадания стреляйте снова. После промаха ходит соперник.'}</li>
-      <li>Побеждает капитан, который первым потопит весь вражеский флот.</li>
+      <li>{scenario?.shotLimit ? `Атакуйте флот соперника. Потопите все корабли, сделав не больше ${scenario.shotLimit} выстрелов.`
+        : 'Побеждает капитан, который первым потопит весь вражеский флот.'}</li>
     </ol>
     <button type="button" className="button primary" autoFocus onClick={onClose}>Понятно</button>
   </dialog>;
