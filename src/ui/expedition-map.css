@@ -15,6 +15,27 @@
   line-height: 1.08;
 }
 
+.expedition-route-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.expedition-route-picker .button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.expedition-route-picker .button[aria-pressed='true'] {
+  border-color: #6e9887;
+  color: #20544d;
+  background: #dcebd4;
+}
+
 .expedition-route {
   min-width: 0;
   overflow: hidden;
@@ -60,8 +81,6 @@
 
 .expedition-chart-pin {
   position: absolute;
-  left: 29.2%;
-  top: 76.7%;
   display: grid;
   place-items: center;
   width: 30px;
@@ -72,11 +91,6 @@
   background: #e5efdb;
   color: #265c53;
   box-shadow: inset 0 0 0 2px #f8f5d7, 0 0 0 3px #193d3c33;
-}
-
-.expedition-chart-pin[data-position="1"] {
-  left: 75.3%;
-  top: 63%;
 }
 
 .expedition-chart-pin[data-state="next"] {

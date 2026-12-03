@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishCollectionEvent, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
-import { beginExpedition } from './game/expeditions.ts';
+import { beginExpedition, type ExpeditionTicket } from './game/expeditions.ts';
 
 test('a damaged or unsupported save recovers a playable starter profile', () => {
   for (const raw of ['{', '{"version":42}', null]) {
@@ -129,6 +129,22 @@ test('opening a duplicate credits the refund and keeps one exhibit', () => {
   assert.equal(result.entry.refund, 20);
   assert.equal(result.profile.economy.pearls, 20);
   assert.equal(result.profile.unlocked, ready.unlocked);
+});
+
+test('completing the reef route after reload pays its bonus once and keeps older voyages', () => {
+  const old = decodeProfile(JSON.stringify({ version: 1, expeditions: { serial: 1, completed: { shoals: 1 } } }));
+  let profile = { ...old, expeditions: beginExpedition(old.expeditions, 'reef') };
+  assert.equal(profile.expeditions.active?.leg, 0);
+  assert.equal(beginExpedition(profile.expeditions, 'shoals'), profile.expeditions);
+  for (const leg of [0, 1, 2]) {
+    const ticket: ExpeditionTicket = profile.expeditions.active!;
+    assert.equal(ticket.leg, leg);
+    profile = finishExpeditionMatch(profile, ticket, true);
+    assert.equal(finishExpeditionMatch(profile, ticket, true), profile);
+    profile = decodeProfile(JSON.stringify(profile));
+    assert.equal(profile.economy.pearls, leg === 2 ? 300 : (leg + 1) * 50);
+  }
+  assert.deepEqual(profile.expeditions, { serial: 2, completed: { shoals: 1, reef: 1 } });
 });
 
 test('expedition rewards follow the saved route, retry and completion only once per attempt', () => {

@@ -533,7 +533,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
         <span className="battle-heading-rose" aria-hidden="true"><Compass size={23} strokeWidth={1.2} /></span>
       </header>}
       {expedition && !match && <p className="battle-placement-hint">{expedition.leg.description}</p>}
-      {collectionEvent && !match && <p className="battle-placement-hint">{ALTERNATE_TURN_RULE}</p>}
+      {(collectionEvent || expedition?.leg.turnRule === 'alternate') && !match && <p className="battle-placement-hint">{ALTERNATE_TURN_RULE}</p>}
 
       {!online && !scenario && !match && <nav className="battle-modes" aria-label="Режим морского боя">
         <a href="#battle" aria-current={expanded ? undefined : 'page'}>Классика</a>
@@ -636,7 +636,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
             {reward?.expedition === 'advanced' && <p>Следующая остановка открыта.</p>}
             {reward?.expedition === 'retry' && <p>Путь до этой остановки сохранён. Здесь можно попробовать снова.</p>}
             {reward?.expedition === 'stale' && <p>Маршрут уже обновился. Откройте карту экспедиции.</p>}
-            {expedition ? reward && <a className="button primary" href="#expeditions">К маршруту <ArrowRight size={17} aria-hidden="true" /></a>
+            {expedition ? reward && <a className="button primary" href={`#expeditions/${expedition.ticket.id}`}>К маршруту <ArrowRight size={17} aria-hidden="true" /></a>
               : online ? <button type="button" className="button primary"
               disabled={!canSend || online.room.self.rematch}
               onClick={() => online.send({ kind: 'rematch', round: online.room.round })}>

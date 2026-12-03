@@ -10,6 +10,10 @@ type LegState = 'sailed' | 'next' | 'ahead';
 
 const chartWidth = 620;
 const chartHeight = 292;
+const chartStops: Record<ExpeditionId, readonly Point[]> = {
+  shoals: [[181, 224], [467, 184]],
+  reef: [[133, 225], [321, 196], [495, 169]],
+};
 
 function polygon(context: CanvasRenderingContext2D, fill: string, points: readonly Point[]) {
   context.fillStyle = fill;
@@ -52,7 +56,7 @@ function paintLighthouse(context: CanvasRenderingContext2D) {
   context.fillRect(543, 113, 2, 9);
 }
 
-function paintChart(canvas: HTMLCanvasElement) {
+function paintShoalsChart(canvas: HTMLCanvasElement) {
   const context = canvas.getContext('2d');
   if (!context) return;
   const sky = context.createLinearGradient(0, 0, 0, 136);
@@ -119,15 +123,99 @@ function paintChart(canvas: HTMLCanvasElement) {
   context.setLineDash([]);
 }
 
-function RouteChart({ states }: { states: LegState[] }) {
+function paintReefChart(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const sky = context.createLinearGradient(0, 0, 0, 106);
+  sky.addColorStop(0, '#77bde0');
+  sky.addColorStop(1, '#e0ead7');
+  context.fillStyle = sky;
+  context.fillRect(0, 0, chartWidth, 106);
+  context.fillStyle = '#fff3bc';
+  context.fillRect(465, 21, 34, 34);
+  context.fillStyle = '#eff7e2';
+  context.fillRect(63, 47, 74, 7);
+  context.fillRect(80, 40, 41, 7);
+  context.fillRect(92, 35, 18, 5);
+  context.fillRect(303, 57, 78, 5);
+  context.fillRect(319, 50, 35, 7);
+
+  const sea = context.createLinearGradient(0, 106, 0, chartHeight);
+  sea.addColorStop(0, '#357f9d');
+  sea.addColorStop(0.48, '#2da9b3');
+  sea.addColorStop(1, '#7dcfc0');
+  context.fillStyle = sea;
+  context.fillRect(0, 106, chartWidth, chartHeight - 106);
+  polygon(context, '#6ba8a2', [[0, 107], [0, 93], [30, 93], [30, 88], [46, 88], [46, 97], [67, 97], [67, 103], [96, 103], [96, 107]]);
+  polygon(context, '#70b4aa', [[272, 106], [272, 102], [289, 102], [289, 92], [322, 92], [322, 97], [344, 97], [359, 106]]);
+
+  polygon(context, '#64c1b3', [[0, 186], [66, 172], [133, 191], [175, 228], [230, 243], [268, 292], [0, 292]]);
+  polygon(context, '#84cabb', [[218, 208], [253, 185], [315, 169], [357, 178], [388, 198], [354, 217], [285, 235]]);
+  polygon(context, '#7bcabc', [[388, 165], [433, 140], [483, 122], [552, 121], [620, 139], [620, 234], [573, 235], [510, 213], [452, 203]]);
+  for (let index = 0; index < 52; index++) {
+    const x = (index * 71 + 17) % chartWidth;
+    const y = 111 + (index * 37) % 178;
+    context.fillStyle = index % 3 ? '#c4ebce75' : '#8dcbc67c';
+    context.fillRect(x, y, 8 + index % 6 * 5, y > 199 ? 2 : 1);
+  }
+
+  polygon(context, '#d0ab79', [[0, 192], [58, 185], [106, 200], [130, 227], [174, 247], [210, 292], [0, 292]]);
+  polygon(context, '#ffdfa1', [[0, 184], [58, 180], [109, 196], [135, 225], [178, 243], [195, 266], [159, 280], [0, 279]]);
+  const basalt = ['#65958a', '#447774', '#8db5a0'] as const;
+  const moss = ['#83a765', '#557f67', '#b9c785'] as const;
+  const timber = ['#a67353', '#775751', '#d5a377'] as const;
+  block(context, -4, 242, 62, 26, 24, basalt);
+  block(context, 5, 216, 44, 19, 17, moss);
+  block(context, 56, 247, 19, 12, 9, basalt);
+  block(context, 85, 227, 47, 11, 6, timber);
+  block(context, 103, 224, 8, 4, 9, timber);
+
+  const coral = ['#d47765', '#a8585e', '#f8ad8c'] as const;
+  const pink = ['#ab777f', '#845e77', '#e1a6a4'] as const;
+  block(context, 231, 206, 58, 17, 9, basalt);
+  block(context, 244, 195, 9, 6, 16, coral);
+  block(context, 253, 190, 8, 5, 16, coral);
+  block(context, 271, 195, 7, 6, 13, pink);
+  block(context, 357, 193, 24, 10, 8, basalt);
+  block(context, 361, 184, 7, 5, 10, coral);
+
+  polygon(context, '#ceb381', [[422, 172], [460, 145], [519, 130], [579, 132], [620, 143], [620, 218], [571, 216], [517, 193], [455, 192]]);
+  polygon(context, '#f8de9c', [[424, 166], [464, 140], [519, 125], [585, 128], [620, 138], [620, 210], [577, 206], [515, 184], [455, 186]]);
+  block(context, 560, 171, 50, 20, 14, basalt);
+  block(context, 570, 157, 39, 18, 12, moss);
+  block(context, 496, 161, 42, 19, 25, ['#e7bc88', '#a68367', '#ffe6aa']);
+  block(context, 492, 136, 49, 21, 6, coral);
+  block(context, 502, 130, 32, 16, 6, coral);
+  block(context, 513, 124, 15, 11, 6, coral);
+  context.fillStyle = '#586d68';
+  context.fillRect(506, 147, 7, 14);
+  context.fillRect(522, 144, 6, 7);
+  block(context, 476, 172, 27, 8, 5, timber);
+
+  context.beginPath();
+  context.moveTo(...chartStops.reef[0]);
+  context.bezierCurveTo(195, 239, 266, 231, ...chartStops.reef[1]);
+  context.bezierCurveTo(380, 157, 429, 209, ...chartStops.reef[2]);
+  context.lineWidth = 3;
+  context.strokeStyle = '#fff3c9';
+  context.setLineDash([5, 7]);
+  context.stroke();
+  context.setLineDash([]);
+}
+
+function RouteChart({ route, states }: { route: ExpeditionId; states: LegState[] }) {
   const chart = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { if (chart.current) paintChart(chart.current); }, []);
+  useEffect(() => {
+    if (chart.current) (route === 'reef' ? paintReefChart : paintShoalsChart)(chart.current);
+  }, [route]);
 
   return <div className="expedition-chart" aria-hidden="true">
     <canvas ref={chart} width={chartWidth} height={chartHeight} />
-    {states.map((state, index) => {
+    {chartStops[route].map(([x, y], index) => {
+      const state = states[index];
       const Icon = state === 'sailed' ? Check : state === 'ahead' ? LockKeyhole : index ? Flag : Anchor;
-      return <span key={index} className="expedition-chart-pin" data-position={index} data-state={state}>
+      return <span key={index} className="expedition-chart-pin" data-position={index} data-state={state}
+        style={{ left: `${x / chartWidth * 100}%`, top: `${y / chartHeight * 100}%` }}>
         <Icon size={16} />
       </span>;
     })}
@@ -150,7 +238,7 @@ function Route({ expedition, progress, onDepart, pending }: {
       <h2 id={`expedition-${id}-title`}>{title}</h2>
       <p>{description}</p>
     </header>
-    <RouteChart states={states} />
+    <RouteChart route={id} states={states} />
     <div className="expedition-departure">
       <div className="expedition-departure-facts">
         <p><Shell size={16} aria-hidden="true" /> <strong>+{bonus}</strong> жемчужин за маршрут</p>
@@ -163,7 +251,7 @@ function Route({ expedition, progress, onDepart, pending }: {
       {!canDepart && <p className="expedition-wait">Сначала завершите текущую экспедицию.</p>}
     </div>
     <ol className="expedition-legs" aria-label="Остановки маршрута">
-      {legs.map(({ id: legId, location, title: legTitle, size, first, difficulty }, index) => {
+      {legs.map(({ id: legId, location, title: legTitle, size, first, difficulty, turnRule }, index) => {
         const state = states[index];
         const Icon = state === 'sailed' ? Check : state === 'ahead' ? LockKeyhole : index ? Flag : Anchor;
         const label = state === 'sailed' ? 'Пройдено' : state === 'ahead' ? 'После предыдущего боя' : 'Следующий бой';
@@ -174,6 +262,7 @@ function Route({ expedition, progress, onDepart, pending }: {
             <h3>{legTitle}</h3>
             <p className="expedition-leg-rule">{size}×{size} · {difficulty === 'relaxed' ? 'Спокойный бой' : 'Тактический бой'}</p>
             <p className="expedition-leg-rule">{first === 'player' ? 'Вы ходите первым.' : 'Соперник ходит первым.'}</p>
+            {turnRule === 'alternate' && <p className="expedition-leg-rule">Ход переходит после каждого выстрела.</p>}
           </div>
           <span className="expedition-leg-state">{label}</span>
         </li>;
@@ -182,15 +271,20 @@ function Route({ expedition, progress, onDepart, pending }: {
   </article>;
 }
 
-export function ExpeditionMap({ progress, onDepart, pending }: {
-  progress: ExpeditionProgress; onDepart: (id: ExpeditionId) => void; pending: boolean;
+export function ExpeditionMap({ progress, selected, onSelect, onDepart, pending }: {
+  progress: ExpeditionProgress; selected?: ExpeditionId; onSelect: (id: ExpeditionId) => void;
+  onDepart: (id: ExpeditionId) => void; pending: boolean;
 }) {
+  const current = EXPEDITIONS.find(({ id }) => id === (selected ?? progress.active?.id)) ?? EXPEDITIONS[0]!;
   return <section className="expedition-map" aria-labelledby="expedition-map-title">
     <header className="expedition-map-heading">
       <Compass size={27} strokeWidth={1.25} aria-hidden="true" />
       <h1 id="expedition-map-title">Экспедиции</h1>
     </header>
-    {EXPEDITIONS.map((expedition) => <Route key={expedition.id} expedition={expedition}
-      progress={progress} onDepart={onDepart} pending={pending} />)}
+    <div className="expedition-route-picker" role="group" aria-label="Маршруты экспедиций">
+      {EXPEDITIONS.map(({ id, title }) => <button key={id} type="button" className="button ghost"
+        aria-pressed={id === current.id} disabled={pending} onClick={() => onSelect(id)}>{title}</button>)}
+    </div>
+    <Route expedition={current} progress={progress} onDepart={onDepart} pending={pending} />
   </section>;
 }

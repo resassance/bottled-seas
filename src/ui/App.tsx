@@ -54,7 +54,7 @@ function currentRoute() {
     };
   }
   if (hash === 'expeditions') {
-    const expedition = section && id && !extra ? findExpedition(section) : undefined;
+    const expedition = section && !extra ? findExpedition(section) : undefined;
     return { page: 'expeditions' as const, expedition, leg: expedition?.legs.find((leg) => leg.id === id) };
   }
   if (hash === 'events') {
@@ -135,7 +135,7 @@ export function App() {
   const activeNav = isExpanded || network || page === 'captain' || page === 'crew' || isShowcase ? 'battle'
     : page === 'bottles' ? 'collection' : page === 'expeditions' || page === 'events' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
-    : page === 'expeditions' ? route.leg ? ['expeditions', 'Экспедиции'] : ['campaign', 'Кампания']
+    : page === 'expeditions' ? route.expedition && route.leg ? [`expeditions/${route.expedition.id}`, 'Экспедиции'] : ['campaign', 'Кампания']
     : page === 'events' ? route.event ? ['events', 'События'] : ['campaign', 'Кампания']
     : page === 'bottles' ? ['collection', 'Коллекция']
     : isShowcase ? ['crew', 'Друзья']
@@ -164,7 +164,7 @@ export function App() {
         onStart={(id) => { location.hash = `campaign/battle/${id}`; }} />}
       {page === 'expeditions' && (route.expedition && route.leg
         ? <VoyageBattle key={route.expedition.id + '/' + route.leg.id} route={route.expedition} leg={route.leg} />
-        : <Expeditions />)}
+        : <Expeditions selection={route.expedition?.id} />)}
       {page === 'events' && (route.event
         ? <Battle key={route.event.id} expanded={false} collectionEvent={route.event}
           onCollection={() => { if (route.event) inspect(route.event.reward); }} />
@@ -186,11 +186,12 @@ export function App() {
     </nav>}
 
     {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg ?? route.event}
-      alternateTurns={Boolean(route.event)} network={page === 'captain' || page === 'crew' || isShowcase ? 'online' : network} onClose={() => setRules(false)} />}
+      alternateTurns={Boolean(route.event) || route.leg?.turnRule === 'alternate'}
+      network={page === 'captain' || page === 'crew' || isShowcase ? 'online' : network} onClose={() => setRules(false)} />}
   </div>;
 }
 
-function Expeditions() {
+function Expeditions({ selection }: { selection?: ExpeditionId }) {
   const progress = useProfile((store) => store.profile.expeditions);
   const depart = useProfile((store) => store.departExpedition);
   const [pending, setPending] = useState(false);
@@ -207,7 +208,8 @@ function Expeditions() {
     }
   }
 
-  return <ExpeditionMap progress={progress} pending={pending} onDepart={(id) => void open(id)} />;
+  return <ExpeditionMap progress={progress} selected={selection} pending={pending} onDepart={(id) => void open(id)}
+    onSelect={(id) => { location.hash = `expeditions/${id}`; }} />;
 }
 
 function VoyageBattle({ route, leg }: { route: Expedition; leg: ExpeditionLeg }) {
@@ -215,7 +217,7 @@ function VoyageBattle({ route, leg }: { route: Expedition; leg: ExpeditionLeg })
     const active = useProfile.getState().profile.expeditions.active;
     return active?.id === route.id && route.legs[active.leg]?.id === leg.id ? active : undefined;
   });
-  if (!ticket) return <Expeditions />;
+  if (!ticket) return <Expeditions selection={route.id} />;
   return <Battle expanded={false} expedition={{ leg, ticket }} />;
 }
 

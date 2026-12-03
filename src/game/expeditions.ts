@@ -1,7 +1,7 @@
 import { createFleetMatch, type Difficulty, type Match, type Ship, type Side } from './classic.ts'
 
-export type ExpeditionId = 'shoals'
-export type ExpeditionLegId = 'sandbar' | 'last-light'
+export type ExpeditionId = 'shoals' | 'reef'
+export type ExpeditionLegId = 'sandbar' | 'last-light' | 'coral-gate' | 'tidal-step' | 'lagoon-watch'
 
 export type ExpeditionLeg = {
   id: ExpeditionLegId
@@ -14,6 +14,7 @@ export type ExpeditionLeg = {
   enemy: Ship[]
   difficulty: Difficulty
   first: Side
+  turnRule?: Match['turnRule']
 }
 
 export type Expedition = {
@@ -73,6 +74,65 @@ export const EXPEDITIONS: Expedition[] = [
       },
     ],
   },
+  {
+    id: 'reef',
+    title: 'Коралловый фарватер',
+    description: 'Доставьте карту течений к станции за рифом. Три капитана ждут вас у проходов между островами.',
+    bonus: 150,
+    legs: [
+      {
+        id: 'coral-gate',
+        title: 'Вход в риф',
+        location: 'Коралловые ворота',
+        description: 'Лоцман Юна ждёт у песчаного причала. После дуэли она отметит вход в пролив на вашей карте.',
+        opponent: 'Лоцман Юна',
+        size: 6,
+        fleet: [3, 2, 1],
+        enemy: [
+          { id: 0, length: 3, start: { row: 1, col: 2 }, orientation: 'horizontal' },
+          { id: 1, length: 2, start: { row: 3, col: 0 }, orientation: 'vertical' },
+          { id: 2, length: 1, start: { row: 5, col: 4 }, orientation: 'horizontal' },
+        ],
+        difficulty: 'relaxed',
+        first: 'player',
+      },
+      {
+        id: 'tidal-step',
+        title: 'Приливный пролив',
+        location: 'Две отмели',
+        description: 'На узком проходе штурман Ника предлагает стрелять по очереди. Откройте фарватер, пока держится прилив.',
+        opponent: 'Штурман Ника',
+        size: 7,
+        fleet: [3, 2, 2, 1],
+        enemy: [
+          { id: 0, length: 3, start: { row: 0, col: 1 }, orientation: 'vertical' },
+          { id: 1, length: 2, start: { row: 1, col: 4 }, orientation: 'horizontal' },
+          { id: 2, length: 2, start: { row: 5, col: 1 }, orientation: 'horizontal' },
+          { id: 3, length: 1, start: { row: 6, col: 6 }, orientation: 'horizontal' },
+        ],
+        difficulty: 'relaxed',
+        first: 'player',
+        turnRule: 'alternate',
+      },
+      {
+        id: 'lagoon-watch',
+        title: 'Дозор у лагуны',
+        location: 'Станция течений',
+        description: 'Капитан Марен встречает вас у станции. Пройдите последнюю дуэль и передайте карту. Марен ходит первым.',
+        opponent: 'Капитан Марен',
+        size: 8,
+        fleet: [4, 3, 2, 1],
+        enemy: [
+          { id: 0, length: 4, start: { row: 1, col: 1 }, orientation: 'horizontal' },
+          { id: 1, length: 3, start: { row: 3, col: 6 }, orientation: 'vertical' },
+          { id: 2, length: 2, start: { row: 4, col: 2 }, orientation: 'vertical' },
+          { id: 3, length: 1, start: { row: 7, col: 4 }, orientation: 'horizontal' },
+        ],
+        difficulty: 'tactical',
+        first: 'enemy',
+      },
+    ],
+  },
 ]
 
 function record(value: unknown): Record<string, unknown> {
@@ -99,10 +159,13 @@ export function normalizeExpeditions(value: unknown): ExpeditionProgress {
 
   const completed: ExpeditionProgress['completed'] = {}
   const savedCompletions = record(saved.completed)
-  const limit = serial - Number(Boolean(active))
+  let remaining = serial - Number(Boolean(active))
   for (const { id } of EXPEDITIONS) {
     const count = integer(savedCompletions[id])
-    if (count && count <= limit) completed[id] = count
+    if (count && count <= remaining) {
+      completed[id] = count
+      remaining -= count
+    }
   }
   return active ? { serial, active, completed } : { serial, completed }
 }
@@ -136,5 +199,5 @@ export function settleExpedition(progress: ExpeditionProgress, ticket: Expeditio
 
 export function startExpeditionBattle(leg: ExpeditionLeg, placement: Ship[]): Match {
   const match = createFleetMatch(placement, leg.fleet, leg.enemy, leg.fleet, leg.size)
-  return { ...match, turn: leg.first }
+  return { ...match, turn: leg.first, ...(leg.turnRule ? { turnRule: leg.turnRule } : {}) }
 }

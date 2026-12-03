@@ -33,6 +33,34 @@ test('the shoals route has two playable boards and the tactical captain fires fi
   }
 });
 
+test('the reef route has three legal boards and only the channel alternates every shot', () => {
+  const route = findExpedition('reef');
+  assert.ok(route);
+  assert.equal(route.title, 'Коралловый фарватер');
+  assert.equal(route.bonus, 150);
+  assert.deepEqual(route.legs.map(({ id, size, first, turnRule }) => ({ id, size, first, turnRule })), [
+    { id: 'coral-gate', size: 6, first: 'player', turnRule: undefined },
+    { id: 'tidal-step', size: 7, first: 'player', turnRule: 'alternate' },
+    { id: 'lagoon-watch', size: 8, first: 'enemy', turnRule: undefined },
+  ]);
+  for (const leg of route.legs) {
+    const placement = randomFleetFor(leg.fleet, () => .5, leg.size);
+    const match = startExpeditionBattle(leg, placement);
+    assert.equal(match.size, leg.size);
+    assert.equal(match.turn, leg.first);
+    const target = (leg.first === 'player' ? leg.enemy : placement)[0]!.start;
+    const hit = fire(match, leg.first, target);
+    assert.notEqual(hit, match);
+    assert.equal(hit.turn, leg.turnRule === 'alternate' ? 'enemy' : leg.first);
+  }
+});
+
+test('saved history accounts for completions across routes and reserves the current voyage', () => {
+  assert.deepEqual(normalizeExpeditions({ serial: 3, completed: { shoals: 2, reef: 1 } }).completed, { shoals: 2, reef: 1 });
+  assert.deepEqual(normalizeExpeditions({ serial: 3, active: { id: 'reef', run: 3, leg: 2, attempt: 1 },
+    completed: { shoals: 1, reef: 2 } }).completed, { shoals: 1 });
+});
+
 test('departing keeps an active ticket and a successful voyage permits a distinct new run', () => {
   const initial = normalizeExpeditions(undefined);
   assert.deepEqual(initial, { serial: 0, completed: {} });
