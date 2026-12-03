@@ -58,6 +58,20 @@ test('HTTP room lifecycle uses a distinct bearer secret for each seat', async ()
   assert.equal((JSON.parse(closed.body) as RoomView).phase, 'closed');
 });
 
+test('the captain journal is private and accepts no submitted statistics', async () => {
+  const handler = createRoomHandler();
+  const path = '/api/captain';
+  const secret = 'e'.repeat(64);
+  const headers = { authorization: `Bearer ${secret}`, origin: 'http://bottled.test' };
+  assert.equal((await request(handler, 'GET', path)).status, 401);
+  assert.equal((await request(handler, 'GET', path, undefined, { ...headers, origin: 'https://elsewhere.test' })).status, 403);
+  assert.equal((await request(handler, 'POST', path, '{"wins":100}', headers)).status, 405);
+  const stats = await request(handler, 'GET', path, undefined, headers);
+  assert.equal(stats.status, 200);
+  assert.equal(stats.headers['cache-control'], 'no-store');
+  assert.deepEqual(JSON.parse(stats.body), { played: 0, wins: 0, losses: 0, points: 0 });
+});
+
 test('HTTP rejects cross-origin changes, malformed input and oversized requests', async () => {
   const handler = createRoomHandler();
   const root = '/api/rooms';

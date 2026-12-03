@@ -1,12 +1,16 @@
+import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { dirname, resolve } from 'node:path';
 import type { TLSSocket } from 'node:tls';
+import { createCaptains } from './captains.ts';
 import { createMatchmaking } from './matchmaking.ts';
-import { roomCode, validMatchmakingToken, validRoomCode } from './protocol.ts';
+import { roomCode, validCaptainKey, validMatchmakingToken, validRoomCode } from './protocol.ts';
 import type { MatchmakingPreferences, RoomErrorCode } from './protocol.ts';
 import { createRooms, RoomError } from './rooms.ts';
 
 const API = '/api/rooms';
 const MATCHMAKING_API = '/api/matchmaking';
+const CAPTAIN_API = '/api/captain';
 const MAX_BODY_BYTES = 8 * 1024;
 
 const ERROR_STATUS: Record<RoomErrorCode, number> = {
@@ -89,12 +93,30 @@ function matchmakingPreferences(body: Record<string, unknown>): MatchmakingPrefe
   throw new RoomError('bad_request');
 }
 
-export function createRoomHandler(options: { publicOrigin?: string } = {}) {
-  const rooms = createRooms();
+export function captainDatabasePath() {
+  const name = process.env.BOTTLED_SEAS_DB ?? '.bottled-seas/captains.sqlite';
+  if (name === ':memory:') return name;
+  const filename = resolve(name);
+  mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
+  return filename;
+}
+
+export function createRoomHandler(options: { publicOrigin?: string; captainDatabase?: string } = {}) {
+  const captains = createCaptains(options.captainDatabase);
+  const rooms = createRooms({ onResult: (id, winner, loser) => captains.record(id, winner, loser) });
   const matchmaking = createMatchmaking(rooms);
   const publicOrigin = options.publicOrigin && new URL(options.publicOrigin).origin;
 
   async function handle(request: IncomingMessage, response: ServerResponse, path: string) {
+    const token = /^Bearer ([a-z\d_-]{1,128})$/i.exec(request.headers.authorization ?? '')?.[1];
+    if (path === CAPTAIN_API) {
+      if (request.method !== 'GET') reply(response, 405, { error: 'bad_request' }, { allow: 'GET' });
+      else if (!sameOrigin(request, publicOrigin)) reply(response, 403, { error: 'unauthorized' });
+      else if (!token || !validCaptainKey(token)) reply(response, 401, { error: 'unauthorized' });
+      else reply(response, 200, captains.read(token));
+      return;
+    }
+
     const create = path === API;
     const join = path === API + '/join';
     const search = path === MATCHMAKING_API;
@@ -128,14 +150,16 @@ export function createRoomHandler(options: { publicOrigin?: string } = {}) {
       return;
     }
 
-    const token = /^Bearer ([a-z\d_-]{1,128})$/i.exec(request.headers.authorization ?? '')?.[1];
     if (!token || ((search || cancel) && !validMatchmakingToken(token))) {
       reply(response, 401, { error: 'unauthorized' });
       return;
     }
     if (search) {
       const preferences = matchmakingPreferences(await readBody(request));
-      reply(response, 200, matchmaking.search(token, preferences));
+      const key = request.headers['x-captain-key'];
+      const captain = typeof key === 'string' ? captains.identify(key) : undefined;
+      if (key !== undefined && !captain) throw new RoomError('unauthorized');
+      reply(response, 200, matchmaking.search(token, preferences, captain));
       return;
     }
     if (cancel) {
@@ -151,9 +175,9 @@ export function createRoomHandler(options: { publicOrigin?: string } = {}) {
     reply(response, 200, room);
   }
 
-  return (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+  function middleware(request: IncomingMessage, response: ServerResponse, next: () => void) {
     const path = request.url?.split('?', 1)[0] ?? '';
-    if (path !== API && !path.startsWith(API + '/') && path !== MATCHMAKING_API && !path.startsWith(MATCHMAKING_API + '/')) {
+    if (path !== CAPTAIN_API && path !== API && !path.startsWith(API + '/') && path !== MATCHMAKING_API && !path.startsWith(MATCHMAKING_API + '/')) {
       next();
       return;
     }
@@ -166,5 +190,7 @@ export function createRoomHandler(options: { publicOrigin?: string } = {}) {
         reply(response, 500, { error: 'unavailable' });
       }
     });
-  };
+  }
+
+  return Object.assign(middleware, { close: () => captains.close() });
 }

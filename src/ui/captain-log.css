@@ -1,0 +1,129 @@
+.captain-log {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+
+.captain-log-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(15px, 4.5vw, 23px);
+  border: 1px solid #457f79;
+  border-radius: 6px;
+  color: #fff3d2;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 17px, #bde8d51a 17px 18px),
+    repeating-linear-gradient(90deg, transparent 0 17px, #bde8d51a 17px 18px),
+    linear-gradient(130deg, #215251, #297171);
+  box-shadow: inset 0 1px #86b3a7, 0 3px 8px #315e5435;
+}
+
+.captain-log-heading::after {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #d0d5a964;
+  border-radius: 3px;
+  pointer-events: none;
+  content: '';
+}
+
+.captain-log-heading h1 {
+  font-size: clamp(26px, 7.4vw, 37px);
+  line-height: 1.08;
+}
+
+.captain-log-heading p {
+  margin-top: 9px;
+  color: #f1f7db;
+  font-size: 13px;
+  line-height: 1.38;
+}
+
+.captain-log-heading svg {
+  flex: 0 0 auto;
+  color: #efca87;
+}
+
+.captain-log-page {
+  padding: clamp(12px, 4vw, 18px);
+  border: 1px solid #c2ab83;
+  border-radius: 6px;
+  color: #28534e;
+  background: linear-gradient(155deg, #fff9e7, #f2e7cb);
+  box-shadow: inset 0 1px #fffdf4, 0 3px 7px #6171432b;
+}
+
+.captain-log-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 0;
+  margin: 0;
+  text-align: center;
+}
+
+.captain-log-stats > div {
+  min-width: 0;
+  padding: 8px 3px;
+}
+
+.captain-log-stats > div:nth-child(n + 3) {
+  border-left: 1px solid #c2ab837d;
+}
+
+.captain-log-stats dt {
+  color: #496359;
+  font-size: clamp(11px, 3.5vw, 13px);
+  font-weight: 650;
+}
+
+.captain-log-stats dd {
+  margin: 1px 0 0;
+  font: 700 clamp(23px, 6.5vw, 30px)/1.1 var(--serif);
+  overflow-wrap: anywhere;
+}
+
+.captain-log-stats > .captain-log-points {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  grid-column: 1 / -1;
+  gap: 8px;
+  padding: 11px;
+  border: 1px solid #c4a974;
+  border-radius: 4px;
+  color: #684a29;
+  background: linear-gradient(165deg, #f8edc9, #e9d4a2);
+  text-align: left;
+}
+
+.captain-log-points dt {
+  color: inherit;
+  font-size: 13px;
+}
+
+.captain-log-points dd { margin: 0; }
+
+.captain-log-note,
+.captain-log-feedback p {
+  color: #496359;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.captain-log-note {
+  margin-top: 6px;
+  padding-top: 9px;
+  border-top: 1px solid #c2ab837d;
+  text-align: center;
+}
+
+.captain-log-feedback {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.captain-log-action { justify-self: start; }

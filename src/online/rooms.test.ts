@@ -138,6 +138,68 @@ test('winning and losing projections agree and both votes are needed for an alte
   assert.equal(read(rooms, guest).battle?.turn, 'player');
 });
 
+test('a finished public round records the authoritative winner once, including on rematch', () => {
+  const results: string[][] = [];
+  const rooms = createRooms({ now: () => 0, onResult: (...result) => { results.push(result); } });
+  const [host, guest] = rooms.createMatched({ mode: 'classic' }, ['port', 'starboard']);
+  assert.equal(JSON.stringify(host).includes('starboard'), false);
+  for (const round of [1, 2]) {
+    send(rooms, host, { kind: 'ready', round, ships: classicPlayer });
+    send(rooms, guest, { kind: 'ready', round, ships: classicEnemy });
+    const shooter = round === 1 ? host : guest;
+    const targets = (round === 1 ? classicEnemy : classicPlayer).flatMap(shipCells);
+    for (const cell of targets.slice(0, -1)) play(rooms, shooter, { kind: 'shot', cell });
+    assert.equal(results.length, round - 1);
+    const { revision } = read(rooms, shooter);
+    const finish = { kind: 'action', round, revision, action: { kind: 'shot', cell: targets.at(-1) } };
+    assert.equal(send(rooms, shooter, finish).phase, 'finished');
+    assert.throws(() => send(rooms, shooter, finish), rejects('conflict'));
+    assert.equal(results.length, round);
+    if (round === 1) {
+      send(rooms, host, { kind: 'rematch', round });
+      send(rooms, guest, { kind: 'rematch', round });
+    }
+  }
+  assert.deepEqual(results.map(([, winner, loser]) => [winner, loser]), [['port', 'starboard'], ['starboard', 'port']]);
+  assert.notEqual(results[0]![0], results[1]![0]);
+});
+
+test('the finishing action can be retried after persistence fails', () => {
+  const eventIds: string[] = [];
+  const rooms = createRooms({ now: () => 0, onResult: id => {
+    eventIds.push(id);
+    if (eventIds.length === 1) throw new Error('database busy');
+  } });
+  const [host, guest] = rooms.createMatched({ mode: 'classic' }, ['port', 'starboard']);
+  send(rooms, host, { kind: 'ready', round: 1, ships: classicPlayer });
+  send(rooms, guest, { kind: 'ready', round: 1, ships: classicEnemy });
+  const targets = classicEnemy.flatMap(shipCells);
+  for (const cell of targets.slice(0, -1)) play(rooms, host, { kind: 'shot', cell });
+  const before = read(rooms, host);
+  const finish = { kind: 'action', round: 1, revision: before.revision, action: { kind: 'shot', cell: targets.at(-1) } };
+  assert.throws(() => send(rooms, host, finish), /database busy/);
+  assert.deepEqual(read(rooms, host), before);
+  assert.equal(send(rooms, host, finish).phase, 'finished');
+  assert.equal(eventIds[0], eventIds[1]);
+});
+
+test('private, anonymous and abandoned rounds do not record an outcome', () => {
+  const rooms = createRooms({ now: () => 0, onResult: () => assert.fail('unexpected result') });
+  const privateHost = rooms.create('classic');
+  const pairs = [[privateHost, rooms.join(privateHost.code)],
+    rooms.createMatched({ mode: 'classic' }, ['port', undefined]),
+    rooms.createMatched({ mode: 'classic' }, ['port', 'starboard'])];
+  for (const [host, guest] of pairs) {
+    send(rooms, host!, { kind: 'ready', round: 1, ships: classicPlayer });
+    send(rooms, guest!, { kind: 'ready', round: 1, ships: classicEnemy });
+  }
+  for (const [host] of pairs.slice(0, 2)) {
+    for (const cell of classicEnemy.flatMap(shipCells)) play(rooms, host!, { kind: 'shot', cell });
+    assert.equal(read(rooms, host!).phase, 'finished');
+  }
+  assert.equal(send(rooms, pairs[2]![1]!, { kind: 'leave' }).phase, 'closed');
+});
+
 test('expanded readiness validates and canonicalizes data before matching deck totals', () => {
   const rooms = createRooms();
   const host = rooms.create('expanded');

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Compass, ShipWheel, Swords, Telescope, Users, WifiOff } from 'lucide-react';
+import { ArrowRight, BookOpen, Compass, ShipWheel, Swords, Telescope, Users, WifiOff } from 'lucide-react';
 import type { OnlineMode } from '../online/protocol.ts';
 import './matchmaking.css';
 
@@ -60,6 +60,9 @@ export function MatchmakingLobby({ status, busy, decks, error, searchMode, onSea
         </button>
       </>}
     </div>
-    {!searching && <a className="matchmaking-friends" href="#friends"><Users size={18} aria-hidden="true" /> Играть с другом</a>}
+    {!searching && <nav className="matchmaking-links" aria-label="Сетевые разделы">
+      <a href="#friends"><Users size={18} aria-hidden="true" /> Играть с другом</a>
+      <a href="#captain"><BookOpen size={18} aria-hidden="true" /> Журнал капитана</a>
+    </nav>}
   </section>;
 }

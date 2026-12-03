@@ -145,9 +145,14 @@
 .matchmaking-status h2 { color: #285b50; font-size: clamp(19px, 5.4vw, 25px); line-height: 1.12; }
 .matchmaking-status p { margin-top: 4px; color: #496359; font-size: 12px; font-weight: 600; }
 .matchmaking-error { padding: 8px; border: 1px solid #c39376; border-radius: 4px; color: #834530; background: #ffeedb; font-size: 12px; line-height: 1.4; }
-.matchmaking-friends {
+.matchmaking-links {
   display: flex;
-  justify-self: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 8px;
+}
+.matchmaking-links a {
+  display: flex;
   align-items: center;
   gap: 7px;
   min-height: 44px;
@@ -156,7 +161,7 @@
   font-size: 13px;
   font-weight: 650;
 }
-.matchmaking-friends:hover { text-decoration: underline; }
+.matchmaking-links a:hover { text-decoration: underline; }
 @media (max-width: 370px) {
   .matchmaking-modes label { gap: 5px; }
   .matchmaking-modes svg { display: none; }

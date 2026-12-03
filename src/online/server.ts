@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRoomHandler } from './http.ts';
+import { captainDatabasePath, createRoomHandler } from './http.ts';
 
 const directory = fileURLToPath(new URL('../../dist/', import.meta.url));
 const index = await readFile(resolve(directory, 'index.html')).catch(() => {
@@ -20,7 +20,7 @@ const types: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
-const rooms = createRoomHandler({ publicOrigin: process.env.ROOM_PUBLIC_ORIGIN });
+const rooms = createRoomHandler({ publicOrigin: process.env.ROOM_PUBLIC_ORIGIN, captainDatabase: captainDatabasePath() });
 
 const server = createServer((request, response) => {
   rooms(request, response, () => { void staticFile(); });
@@ -60,4 +60,5 @@ const server = createServer((request, response) => {
 
 const host = process.env.HOST ?? '127.0.0.1';
 const port = Number(process.env.PORT ?? 4173);
+server.once('close', rooms.close);
 server.listen(port, host, () => console.log(`Bottled Seas · ${host}:${port}`));

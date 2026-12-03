@@ -645,6 +645,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
               <RotateCcw size={17} aria-hidden="true" /> {mission || collectionEvent ? 'Повторить бой' : 'Новая дуэль'}
             </button>}
             {collectionEvent && <a className="button ghost" href="#events">К событию <ArrowRight size={17} aria-hidden="true" /></a>}
+            {matchmaking && <a className="button ghost" href="#captain">Журнал капитана <ArrowRight size={17} aria-hidden="true" /></a>}
             {online?.room.peer?.rematch && !online.room.self.rematch && <p role="status">{onlineOpponent} предлагает реванш.</p>}
             {unlock && <button type="button" className="button ghost" onClick={onCollection}>В коллекцию <ArrowRight size={17} aria-hidden="true" /></button>}
           </section>}

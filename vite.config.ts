@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { defineConfig } from 'vite';
-import { createRoomHandler } from './src/online/http.ts';
+import { captainDatabasePath, createRoomHandler } from './src/online/http.ts';
 
 export default defineConfig({
   server: { cors: false },
@@ -10,10 +10,14 @@ export default defineConfig({
   plugins: [{
     name: 'bottled-seas-rooms',
     configureServer(server) {
-      server.middlewares.use(createRoomHandler());
+      const rooms = createRoomHandler({ captainDatabase: captainDatabasePath() });
+      server.httpServer?.once('close', rooms.close);
+      server.middlewares.use(rooms);
     },
     configurePreviewServer(server) {
-      server.middlewares.use(createRoomHandler());
+      const rooms = createRoomHandler({ captainDatabase: captainDatabasePath() });
+      server.httpServer.once('close', rooms.close);
+      server.middlewares.use(rooms);
     },
   }, {
     name: 'bottled-seas-offline',

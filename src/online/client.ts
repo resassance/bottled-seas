@@ -1,4 +1,5 @@
-import type { MatchmakingPreferences, MatchmakingView, OnlineMode, RoomCommand, RoomErrorCode } from './protocol.ts';
+import { validCaptainKey } from './protocol.ts';
+import type { CaptainStats, MatchmakingPreferences, MatchmakingView, OnlineMode, RoomCommand, RoomErrorCode } from './protocol.ts';
 
 const MESSAGES: Record<RoomErrorCode, string> = {
   bad_request: 'Проверьте код комнаты.',
@@ -29,13 +30,31 @@ export function requestRoom<T>(path: string, body?: Body, token?: string, signal
   return request(path ? `/api/rooms/${path}` : '/api/rooms', body, token, signal, transport);
 }
 
-export function requestMatchmaking(token: string, preferences?: MatchmakingPreferences, signal?: AbortSignal, transport = fetch) {
-  return request<MatchmakingView>(preferences ? '/api/matchmaking' : '/api/matchmaking/cancel', preferences ?? {}, token, signal, transport);
+export function captainKey(): string | undefined {
+  const storageKey = 'bottled-seas.captain';
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved && validCaptainKey(saved)) return saved;
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(storageKey, key);
+    return key;
+  } catch {
+    return undefined;
+  }
+}
+
+export function requestCaptain(token: string, signal?: AbortSignal, transport = fetch): Promise<CaptainStats> {
+  return request('/api/captain', undefined, token, signal, transport);
+}
+
+export function requestMatchmaking(token: string, preferences?: MatchmakingPreferences, signal?: AbortSignal, transport = fetch, captain?: string) {
+  return request<MatchmakingView>(preferences ? '/api/matchmaking' : '/api/matchmaking/cancel', preferences ?? {}, token, signal, transport,
+    preferences && captain ? { 'X-Captain-Key': captain } : undefined);
 }
 
 async function request<T>(path: string, body: object | undefined, token: string | undefined,
-  signal: AbortSignal | undefined, transport: typeof fetch): Promise<T> {
-  const headers = new Headers({ Accept: 'application/json' });
+  signal: AbortSignal | undefined, transport: typeof fetch, extraHeaders?: Record<string, string>): Promise<T> {
+  const headers = new Headers({ Accept: 'application/json', ...extraHeaders });
   if (body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
   try {

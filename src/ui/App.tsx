@@ -15,6 +15,7 @@ import { roomCode, validRoomCode } from '../online/protocol.ts';
 import { Battle } from './Battle.tsx';
 import { BottleWorkshop } from './BottleWorkshop.tsx';
 import { Campaign } from './Campaign.tsx';
+import { CaptainLog } from './CaptainLog.tsx';
 import { Collection } from './Collection.tsx';
 import { CollectionEvents } from './CollectionEvents.tsx';
 import { ExpeditionMap } from './ExpeditionMap.tsx';
@@ -33,7 +34,7 @@ const NAV = [
 
 function currentRoute() {
   const [hash, section, id, extra] = location.hash.slice(1).split('/');
-  if (hash === 'online') return { page: 'online' as const };
+  if (hash === 'online' || hash === 'captain') return { page: hash };
   if (hash === 'friends') {
     const code = roomCode(section ?? '');
     return { page: 'friends' as const, inviteCode: !id && validRoomCode(code) ? code : undefined };
@@ -124,12 +125,13 @@ export function App() {
   const isWorkshop = page === 'workshop';
   const isExpanded = page === 'expanded' || page === 'shipyard';
   const network = page === 'friends' || page === 'online' ? page : undefined;
-  const activeNav = isExpanded || network ? 'battle'
+  const activeNav = isExpanded || network || page === 'captain' ? 'battle'
     : page === 'bottles' ? 'collection' : page === 'expeditions' || page === 'events' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
     : page === 'expeditions' ? route.leg ? ['expeditions', 'Экспедиции'] : ['campaign', 'Кампания']
     : page === 'events' ? route.event ? ['events', 'События'] : ['campaign', 'Кампания']
-    : page === 'bottles' ? ['collection', 'Коллекция'] : ['workshop', 'Мастерская'];
+    : page === 'bottles' ? ['collection', 'Коллекция']
+    : page === 'captain' ? ['online', 'Сетевой бой'] : ['workshop', 'Мастерская'];
 
   return <div className={isWorkshop ? 'app-layout stage-layout' : 'app-layout'}>
     <button type="button" className="button skip-content" onClick={() => mainContent.current?.focus()}>К содержимому</button>
@@ -146,6 +148,7 @@ export function App() {
       {(page === 'battle' || page === 'expanded' || mission) && <Battle key={mission?.id ?? page} expanded={isExpanded} mission={mission}
         onCollection={() => { location.hash = 'collection'; }} />}
       {network && <FriendsRoom inviteCode={route.inviteCode} matchmaking={network === 'online'} />}
+      {page === 'captain' && <CaptainLog />}
       {page === 'campaign' && !mission && <Campaign key={showReward ?? 'map'} progress={progress} unlocked={unlocked} showReward={showReward}
         onSeen={markSeen} onClaim={claimReward} onInspect={inspect}
         onStart={(id) => { location.hash = `campaign/battle/${id}`; }} />}
@@ -173,7 +176,7 @@ export function App() {
     </nav>}
 
     {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg ?? route.event}
-      alternateTurns={Boolean(route.event)} network={network} onClose={() => setRules(false)} />}
+      alternateTurns={Boolean(route.event)} network={page === 'captain' ? 'online' : network} onClose={() => setRules(false)} />}
   </div>;
 }
 

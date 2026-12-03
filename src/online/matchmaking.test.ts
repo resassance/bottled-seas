@@ -140,3 +140,17 @@ test('search rejects malformed tokens and preferences without moving a waiting c
   assert.deepEqual(matchmaking.search(token(2), expanded(6)), waiting);
   matched(matchmaking.search(token(3), classic));
 });
+
+test('a captain cannot pair with their own ticket or change its identity on retry', () => {
+  const { rooms, matchmaking } = setup();
+  assert.deepEqual(matchmaking.search(token(1), classic, 'port'), waiting);
+  assert.throws(() => matchmaking.search(token(2), classic, 'port'), { code: 'conflict' });
+  assert.throws(() => matchmaking.search(token(1), classic, 'starboard'), { code: 'unauthorized' });
+  assert.throws(() => matchmaking.search(token(1), classic), { code: 'unauthorized' });
+  const guest = matched(matchmaking.search(token(3), classic, 'starboard'));
+  const host = matched(matchmaking.search(token(1), classic, 'port'));
+  assert.equal(host.code, guest.code);
+  assert.throws(() => matchmaking.search(token(1), classic, 'starboard'), { code: 'unauthorized' });
+  rooms.command(host.code, host.token, { kind: 'leave' });
+  assert.deepEqual(matchmaking.search(token(2), classic, 'port'), waiting);
+});

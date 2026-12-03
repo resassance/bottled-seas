@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FLEET_MAX_DECKS, FLEET_MIN_DECKS } from '../game/loadout.ts';
-import { requestMatchmaking, RoomRequestError } from '../online/client.ts';
+import { captainKey, requestMatchmaking, RoomRequestError } from '../online/client.ts';
 import { validMatchmakingToken } from '../online/protocol.ts';
 import type { MatchmakingPreferences, RoomSession } from '../online/protocol.ts';
 
@@ -39,6 +39,7 @@ export function useMatchmaking(onMatch: (session: RoomSession) => void) {
   useEffect(() => {
     if (!ticket) return;
     const { token } = ticket;
+    const captain = ticket.cancelling ? undefined : captainKey();
     let stopped = false;
     let leaving = false;
     let timer: number;
@@ -48,7 +49,8 @@ export function useMatchmaking(onMatch: (session: RoomSession) => void) {
       controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 5000);
       try {
-        const view = await requestMatchmaking(current.token, current.cancelling ? undefined : current.preferences, controller.signal);
+        const view = await requestMatchmaking(current.token, current.cancelling ? undefined : current.preferences,
+          controller.signal, undefined, captain);
         if (stopped) return;
         if (leaveQueue()) return;
         setOffline(false);
@@ -62,9 +64,10 @@ export function useMatchmaking(onMatch: (session: RoomSession) => void) {
         if (stopped) return;
         const code = failure instanceof RoomRequestError ? failure.code : 'unavailable';
         setOffline(code === 'unavailable');
-        if (code === 'bad_request' || code === 'unauthorized') {
+        if (code === 'bad_request' || code === 'unauthorized' || code === 'conflict') {
           changeTicket();
-          setError('Поиск завершился. Попробуйте начать снова.');
+          setError(code === 'conflict' ? 'Поиск уже запущен в другой вкладке или параметры изменились.'
+            : 'Поиск завершился. Попробуйте начать снова.');
           return;
         }
         setError(code === 'capacity' ? 'Все комнаты заняты. Продолжаем искать.' : undefined);

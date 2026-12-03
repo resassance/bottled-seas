@@ -1,4 +1,4 @@
-import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { FLEET, canPlace, createFleetMatch, fire, isSunk, type Cell, type Match, type Ship, type Shot, type Side } from '../game/classic.ts';
 import { applyExpandedAction, createExpandedMatch, type ExpandedAction, type ExpandedEvent, type ExpandedMatch } from '../game/expanded.ts';
 import { FLEET_MAX_DECKS, FLEET_MIN_DECKS, fleetLengths, validateLoadout, type FleetLoadout } from '../game/loadout.ts';
@@ -11,9 +11,12 @@ const ROOM_TTL_MS = 2 * 60 * 60 * 1_000;
 const MAX_ROOMS = 256;
 
 type Ready = { ships: Ship[]; loadout?: FleetLoadout; decks: number };
-type Seat = { token: string; seenAt: number; ready?: Ready; rematch: boolean };
+type Seat = { token: string; seenAt: number; ready?: Ready; rematch: boolean; captain?: string };
 type Game = { match: Match; events: ExpandedEvent[] } | ExpandedMatch;
+type RecordResult = (id: string, winner: string, loser: string) => void;
+type Captains = readonly [string | undefined, string | undefined];
 type Room = {
+  id: string;
   code: string;
   mode: OnlineMode;
   round: number;
@@ -102,8 +105,8 @@ function readReady(mode: OnlineMode, data: Record<string, unknown>): Ready {
   return { ships, ...(loadout ? { loadout } : {}), decks: lengths.reduce((sum, length) => sum + length, 0) };
 }
 
-function newSeat(now: number): Seat {
-  return { token: randomBytes(32).toString('base64url'), seenAt: now, rematch: false };
+function newSeat(now: number, captain?: string): Seat {
+  return { token: randomBytes(32).toString('base64url'), seenAt: now, rematch: false, captain };
 }
 
 function connected(seat: Seat, now: number): boolean {
@@ -229,7 +232,7 @@ function authenticate(room: Room, token: string): Side {
   throw new RoomError('unauthorized');
 }
 
-function accept(room: Room, side: Side, data: unknown, now: number) {
+function accept(room: Room, side: Side, data: unknown, now: number, onResult?: RecordResult) {
   const input = record(data);
   if (!input) throw new RoomError('bad_request');
   if (input.kind === 'leave') {
@@ -262,13 +265,23 @@ function accept(room: Room, side: Side, data: unknown, now: number) {
       if (!seat.ready) return;
       delete seat.ready;
       break;
-    case 'action':
+    case 'action': {
       if (!integer(input.revision) || input.revision < 0) throw new RoomError('bad_request');
       if (input.revision !== room.revision) throw new RoomError('conflict');
       if (!room.game || room.game.match.winner) throw new RoomError('invalid_action');
       if (!peer || !connected(peer, now)) throw new RoomError('peer_offline');
-      room.game = play(room.game, side, readAction(input.action));
+      const next = play(room.game, side, readAction(input.action));
+      const winner = next.match.winner;
+      if (winner && onResult && room.matchmaking) {
+        const winningCaptain = room.seats[winner]?.captain;
+        const losingCaptain = room.seats[opposite(winner)]?.captain;
+        if (winningCaptain && losingCaptain && winningCaptain !== losingCaptain) {
+          onResult(`${room.id}:${room.round}`, winningCaptain, losingCaptain);
+        }
+      }
+      room.game = next;
       break;
+    }
     case 'rematch':
       if (!room.game?.match.winner || !peer) throw new RoomError('conflict');
       if (seat.rematch) return;
@@ -286,7 +299,7 @@ function accept(room: Room, side: Side, data: unknown, now: number) {
   room.revision++;
 }
 
-export function createRooms({ now = Date.now }: { now?: () => number } = {}) {
+export function createRooms({ now = Date.now, onResult }: { now?: () => number; onResult?: RecordResult } = {}) {
   const rooms = new Map<string, Room>();
 
   function prune(time: number) {
@@ -310,20 +323,20 @@ export function createRooms({ now = Date.now }: { now?: () => number } = {}) {
     room.touchedAt = time;
   }
 
-  function createRoom(mode: OnlineMode, time: number, matchmaking?: RoomView['matchmaking']): Room {
+  function createRoom(mode: OnlineMode, time: number, matchmaking?: RoomView['matchmaking'], captains?: Captains): Room {
     prune(time);
     if (rooms.size >= MAX_ROOMS) throw new RoomError('capacity');
     let code: string;
     do {
       code = Array.from({ length: 6 }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join('');
     } while (rooms.has(code));
-    const seats: Room['seats'] = { player: newSeat(time) };
+    const seats: Room['seats'] = { player: newSeat(time, captains?.[0]) };
     if (matchmaking) {
       do {
-        seats.enemy = newSeat(time);
+        seats.enemy = newSeat(time, captains?.[1]);
       } while (seats.enemy.token === seats.player.token);
     }
-    const room = { code, mode, round: 1, revision: 0, seats, touchedAt: time, matchmaking, closed: false };
+    const room = { id: randomUUID(), code, mode, round: 1, revision: 0, seats, touchedAt: time, matchmaking, closed: false };
     rooms.set(code, room);
     return room;
   }
@@ -334,11 +347,11 @@ export function createRooms({ now = Date.now }: { now?: () => number } = {}) {
       const time = now();
       return session(createRoom(mode, time), 'player', time);
     },
-    createMatched(input: MatchmakingPreferences): [RoomSession, RoomSession] {
+    createMatched(input: MatchmakingPreferences, captains?: Captains): [RoomSession, RoomSession] {
       const preferences = readMatchmakingPreferences(input);
       const time = now();
       const matchmaking = preferences.mode === 'expanded' ? { decks: preferences.decks } : {};
-      const room = createRoom(preferences.mode, time, matchmaking);
+      const room = createRoom(preferences.mode, time, matchmaking, captains);
       return [session(room, 'player', time), session(room, 'enemy', time)];
     },
     join(code: string): RoomSession {
@@ -363,7 +376,7 @@ export function createRooms({ now = Date.now }: { now?: () => number } = {}) {
       const room = lookup(code, time);
       const side = authenticate(room, token);
       touch(room, side, time);
-      accept(room, side, data, time);
+      accept(room, side, data, time, onResult);
       return snapshot(room, side, time);
     },
   };
