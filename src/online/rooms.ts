@@ -323,7 +323,10 @@ export function createRooms({ now = Date.now, onResult }: { now?: () => number; 
     room.touchedAt = time;
   }
 
-  function createRoom(mode: OnlineMode, time: number, matchmaking?: RoomView['matchmaking'], captains?: Captains): Room {
+  function createRoom(mode: OnlineMode, time: number, { matchmaking, captains, reserveGuest = false }: {
+    matchmaking?: RoomView['matchmaking']; captains?: Captains; reserveGuest?: boolean;
+  } = {}): Room {
+    if (mode !== 'classic' && mode !== 'expanded') throw new RoomError('bad_request');
     prune(time);
     if (rooms.size >= MAX_ROOMS) throw new RoomError('capacity');
     let code: string;
@@ -331,7 +334,7 @@ export function createRooms({ now = Date.now, onResult }: { now?: () => number; 
       code = Array.from({ length: 6 }, () => INVITE_ALPHABET[randomInt(INVITE_ALPHABET.length)]).join('');
     } while (rooms.has(code));
     const seats: Room['seats'] = { player: newSeat(time, captains?.[0]) };
-    if (matchmaking) {
+    if (reserveGuest) {
       do {
         seats.enemy = newSeat(time, captains?.[1]);
       } while (seats.enemy.token === seats.player.token);
@@ -343,15 +346,23 @@ export function createRooms({ now = Date.now, onResult }: { now?: () => number; 
 
   return {
     create(mode: OnlineMode): RoomSession {
-      if (mode !== 'classic' && mode !== 'expanded') throw new RoomError('bad_request');
       const time = now();
       return session(createRoom(mode, time), 'player', time);
+    },
+    createInvited(mode: OnlineMode): [RoomSession, RoomSession] {
+      const time = now();
+      const room = createRoom(mode, time, { reserveGuest: true });
+      return [session(room, 'player', time), session(room, 'enemy', time)];
+    },
+    isOpen(code: string): boolean {
+      const room = rooms.get(code);
+      return Boolean(room && !room.closed && now() - room.touchedAt < ROOM_TTL_MS);
     },
     createMatched(input: MatchmakingPreferences, captains?: Captains): [RoomSession, RoomSession] {
       const preferences = readMatchmakingPreferences(input);
       const time = now();
       const matchmaking = preferences.mode === 'expanded' ? { decks: preferences.decks } : {};
-      const room = createRoom(preferences.mode, time, matchmaking, captains);
+      const room = createRoom(preferences.mode, time, { matchmaking, captains, reserveGuest: true });
       return [session(room, 'player', time), session(room, 'enemy', time)];
     },
     join(code: string): RoomSession {

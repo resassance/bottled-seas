@@ -1,0 +1,201 @@
+.crew-page {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.crew-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px clamp(16px, 5vw, 24px);
+  border: 1px solid #427d78;
+  border-radius: 6px;
+  color: #fff3d2;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 17px, #bde8d51a 17px 18px),
+    repeating-linear-gradient(90deg, transparent 0 17px, #bde8d51a 17px 18px),
+    linear-gradient(130deg, #215251, #297171);
+  box-shadow: inset 0 1px #86b3a7, 0 3px 8px #315e5435;
+}
+
+.crew-hero::after {
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #d0d5a964;
+  border-radius: 3px;
+  pointer-events: none;
+  content: '';
+}
+
+.crew-hero h1 { font-size: clamp(30px, 8.1vw, 43px); line-height: 1.06; }
+.crew-hero svg { flex: 0 0 auto; color: #f1cf8d; }
+
+.crew-panel {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: clamp(12px, 3.5vw, 16px);
+  border: 1px solid #c2ab83;
+  border-radius: 6px;
+  color: #28534e;
+  background: linear-gradient(155deg, #fff9e7, #f2e7cb);
+  box-shadow: inset 0 1px #fffdf4, 0 3px 7px #6171432b;
+}
+
+.crew-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: clamp(17px, 5vw, 24px);
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+
+.crew-panel h2 svg { flex: 0 0 auto; }
+.crew-panel p, .crew-panel label { font-size: 13px; line-height: 1.35; }
+.crew-panel label { font-weight: 650; }
+.crew-panel .crew-note { color: #496359; font-size: 12px; }
+
+.crew-title-row, .crew-friend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.crew-code, .crew-add, .crew-name-form, .crew-invite-form {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.crew-add {
+  margin-top: 2px;
+  padding-top: 9px;
+  border-top: 1px solid #c2ab837d;
+}
+
+.crew-code-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.crew-code-line .icon-button,
+.crew-title-row .icon-button,
+.crew-friend-row .icon-button { flex: 0 0 43px; }
+
+.crew-panel input, .crew-panel select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid #a5aa8e;
+  border-radius: 4px;
+  color: #254f4a;
+  background: #fffbee;
+  font: 500 16px/1.25 system-ui, sans-serif;
+}
+
+.crew-panel input[readonly] {
+  background: #edf2de;
+  border-color: #9caa90;
+  user-select: all;
+}
+
+.crew-panel .crew-code-input {
+  font: 650 16px/1.2 ui-monospace, monospace;
+  letter-spacing: .07em;
+}
+
+.crew-code-input::placeholder { color: #58655a; font-weight: 500; letter-spacing: 0; }
+
+.crew-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crew-list > li {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 0;
+  border-top: 1px solid #c2ab837d;
+}
+
+.crew-list > li:last-child { padding-bottom: 0; }
+.crew-invites > li { border-top-color: #9caa90; }
+
+.crew-captain-name, .crew-invite-description {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.crew-captain-name strong, .crew-invite-description strong {
+  font-size: 15px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.crew-captain-name code {
+  color: #496359;
+  font: 600 11px/1.3 ui-monospace, monospace;
+  letter-spacing: .055em;
+}
+
+.crew-friend-row { width: 100%; }
+.crew-invite-form { width: 100%; padding-top: 5px; }
+.crew-confirm { display: grid; gap: 3px; }
+.crew-confirm p { color: #714930; font-weight: 650; }
+
+.crew-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+
+.crew-text-action {
+  min-height: 44px;
+  padding: 6px 3px;
+  border: 0;
+  color: #704930;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: start;
+}
+
+.crew-text-action:hover:enabled { text-decoration: underline; }
+.crew-text-action:disabled, .crew-icon-button:disabled { opacity: .56; }
+.crew-remove { color: #79553c; }
+
+.crew-feedback, .crew-room-notice { justify-items: start; }
+.crew-feedback p { display: flex; gap: 6px; align-items: center; color: #754331; }
+.crew-feedback svg { flex: 0 0 auto; }
+.crew-room-notice p { font-weight: 650; }
+
+.crew-room-link {
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 8px;
+  color: #285b50;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.crew-room-link:hover { text-decoration: underline; }

@@ -1,5 +1,5 @@
 import { validCaptainKey } from './protocol.ts';
-import type { CaptainStats, MatchmakingPreferences, MatchmakingView, OnlineMode, RoomCommand, RoomErrorCode } from './protocol.ts';
+import type { CaptainStats, CrewCommand, CrewResponse, MatchmakingPreferences, MatchmakingView, OnlineMode, RoomCommand, RoomErrorCode } from './protocol.ts';
 
 const MESSAGES: Record<RoomErrorCode, string> = {
   bad_request: 'Проверьте код комнаты.',
@@ -45,6 +45,10 @@ export function captainKey(): string | undefined {
 
 export function requestCaptain(token: string, signal?: AbortSignal, transport = fetch): Promise<CaptainStats> {
   return request('/api/captain', undefined, token, signal, transport);
+}
+
+export function requestCrew(token: string, command?: CrewCommand, signal?: AbortSignal): Promise<CrewResponse> {
+  return request('/api/crew', command, token, signal, fetch);
 }
 
 export function requestMatchmaking(token: string, preferences?: MatchmakingPreferences, signal?: AbortSignal, transport = fetch, captain?: string) {

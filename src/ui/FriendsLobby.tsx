@@ -131,6 +131,7 @@ function LobbyEntrance({ inviteCode, connection, busy, error, onCreate, onJoin, 
       </p>
     </form>
     {busy && <p className="friends-busy" role="status">Подключаемся к комнате…</p>}
+    <a className="button ghost" href="#crew">Список друзей <ArrowRight size={16} aria-hidden="true" /></a>
     <a className="button ghost" href="#online">Подобрать соперника <ArrowRight size={16} aria-hidden="true" /></a>
   </section>;
 }

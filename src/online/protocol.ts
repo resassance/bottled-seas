@@ -46,6 +46,17 @@ export type MatchmakingPreferences = { mode: 'classic' } | { mode: 'expanded'; d
 export type MatchmakingView = { phase: 'waiting' } | { phase: 'matched'; session: RoomSession } | { phase: 'cancelled' };
 export type CaptainStats = { played: number; wins: number; losses: number; points: number };
 
+export type CrewCaptain = { code: string; name: string };
+export type CrewContacts = { self: CrewCaptain; friends: CrewCaptain[]; incoming: CrewCaptain[]; outgoing: CrewCaptain[] };
+export type CrewInvite = { id: string; other: CrewCaptain; mode: OnlineMode; direction: 'in' | 'out'; accepted: boolean };
+export type CrewView = CrewContacts & { invites: CrewInvite[] };
+export type CrewCommand = { kind: 'open' }
+  | { kind: 'name'; name: string }
+  | { kind: 'request' | 'accept' | 'remove'; code: string }
+  | { kind: 'invite'; code: string; mode: OnlineMode }
+  | { kind: 'join' | 'dismiss'; id: string };
+export type CrewResponse = { crew: CrewView; session?: RoomSession };
+
 export function validCaptainKey(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 }

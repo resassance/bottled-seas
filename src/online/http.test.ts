@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { createRoomHandler } from './http.ts';
-import type { MatchmakingView, RoomSession, RoomView } from './protocol.ts';
+import type { CrewCommand, CrewResponse, MatchmakingView, RoomSession, RoomView } from './protocol.ts';
 
 type Response = { status: number; headers: Record<string, string>; body: string };
 
@@ -70,6 +70,43 @@ test('the captain journal is private and accepts no submitted statistics', async
   assert.equal(stats.status, 200);
   assert.equal(stats.headers['cache-control'], 'no-store');
   assert.deepEqual(JSON.parse(stats.body), { played: 0, wins: 0, losses: 0, points: 0 });
+});
+
+test('friends confirm each other and enter an invitation with different room keys', async (t) => {
+  const handler = createRoomHandler();
+  t.after(handler.close);
+  const path = '/api/crew';
+  const host = { authorization: 'Bearer ' + 'a'.repeat(64) };
+  const guest = { authorization: 'Bearer ' + 'b'.repeat(64) };
+  const other = { authorization: 'Bearer ' + 'c'.repeat(64) };
+  const post = (headers: typeof host, command: CrewCommand) => request(handler, 'POST', path, JSON.stringify(command), headers);
+  const read = (value: Response) => {
+    assert.equal(value.status, 200);
+    assert.equal(value.headers['cache-control'], 'no-store');
+    return JSON.parse(value.body) as CrewResponse;
+  };
+  assert.equal((await request(handler, 'GET', path)).status, 401);
+  assert.equal((await request(handler, 'POST', path, '{"kind":"open"}', { ...host, origin: 'https://elsewhere.test' })).status, 403);
+  const hostCode = read(await post(host, { kind: 'open' })).crew.self.code;
+  const guestCode = read(await post(guest, { kind: 'open' })).crew.self.code;
+  read(await post(other, { kind: 'open' }));
+  const invite = { kind: 'invite', mode: 'expanded', code: guestCode } as const;
+  assert.ok((await post(host, invite)).status >= 400);
+  assert.equal(read(await post(host, { kind: 'request', code: guestCode })).crew.outgoing[0]?.code, guestCode);
+  assert.equal(read(await request(handler, 'GET', path, undefined, guest)).crew.incoming[0]?.code, hostCode);
+  assert.equal(read(await post(guest, { kind: 'accept', code: hostCode })).crew.friends[0]?.code, hostCode);
+  const { id } = read(await post(host, invite)).crew.invites[0]!;
+  assert.ok((await post(other, { kind: 'join', id })).status >= 400);
+  assert.ok((await post(host, { kind: 'join', id })).status >= 400);
+  const guestSession = read(await post(guest, { kind: 'join', id })).session!;
+  const hostSession = read(await post(host, { kind: 'join', id })).session!;
+  assert.equal(guestSession.code, hostSession.code);
+  assert.notEqual(guestSession.token, hostSession.token);
+  assert.equal(guestSession.room.mode, 'expanded');
+  assert.equal(guestSession.room.matchmaking, undefined);
+  assert.equal((await request(handler, 'GET', path, undefined, guest)).body.includes(hostSession.token), false);
+  assert.equal(read(await post(host, { kind: 'remove', code: guestCode })).crew.friends.length, 0);
+  assert.equal(read(await request(handler, 'GET', path, undefined, guest)).crew.invites.length, 0);
 });
 
 test('HTTP rejects cross-origin changes, malformed input and oversized requests', async () => {
