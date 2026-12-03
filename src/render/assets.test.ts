@@ -73,3 +73,22 @@ test('the event skiff can equip signal rockets and remains outside the regular b
     assert.ok(!chooseOpponentLoadout(DEFAULT_LOADOUT, () => index / 60).ships.includes(skiff.id));
   }
 });
+
+test('the regatta sloop preserves its slender hull and tall sail in both views', () => {
+  const prize = SHIP_CATALOG.find(({ id }) => id === 'free-breeze');
+  assert.ok(prize);
+  assert.equal(prize.rarity, 'Редкий');
+  const assets = new ShipAssets();
+  try {
+    for (const detail of ['full', 'board'] as const) {
+      const racer = assets.createShip(prize.id, detail).geometry.boundingBox!;
+      const schooner = assets.createShip('schooner', detail).geometry.boundingBox!;
+      const skiff = assets.createShip('lantern-skiff', detail).geometry.boundingBox!;
+      assert.ok(racer.max.y > skiff.max.y + .05);
+      assert.ok(racer.max.x - racer.min.x > schooner.max.x - schooner.min.x);
+      assert.ok(racer.max.z - racer.min.z < schooner.max.z - schooner.min.z);
+    }
+  } finally {
+    assets.dispose();
+  }
+});

@@ -197,3 +197,19 @@ test('saved event completion restores its guaranteed exhibit and ignores unknown
   assert.deepEqual(restored.events, ['lantern-festival']);
   assert.equal(restored.unlocked.filter((ship) => ship === 'lantern-skiff').length, 1);
 });
+
+test('the regatta prize is earned once and reload restores both event rewards', () => {
+  const festival = finishCollectionEvent(decodeProfile(null), 'lantern-festival', true);
+  const lost = finishCollectionEvent(festival, 'white-sails', false);
+  assert.deepEqual(lost.events, ['lantern-festival']);
+  assert.equal(lost.unlocked.includes('free-breeze'), false);
+  const won = finishCollectionEvent(lost, 'white-sails', true);
+  assert.deepEqual(won.events, ['lantern-festival', 'white-sails']);
+  assert.equal(won.unlocked.includes('free-breeze'), true);
+  const restored = decodeProfile(JSON.stringify({ ...won, unlocked: [] }));
+  assert.equal(restored.unlocked.includes('lantern-skiff'), true);
+  assert.equal(restored.unlocked.includes('free-breeze'), true);
+  const repeated = finishCollectionEvent(restored, 'white-sails', true);
+  assert.equal(repeated.unlocked.filter((ship) => ship === 'free-breeze').length, 1);
+  assert.equal(repeated.economy.pearls - restored.economy.pearls, 50);
+});

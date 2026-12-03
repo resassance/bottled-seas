@@ -6,7 +6,7 @@ export type Shot = { cell: Cell; result: ShotResult; shipId?: number }
 export type Side = 'player' | 'enemy'
 export type Difficulty = 'relaxed' | 'tactical'
 export type Board = { ships: Ship[]; shots: Shot[] }
-export type Match = { player: Board; enemy: Board; turn: Side; winner: Side | null; size?: number; turnRule?: 'alternate' }
+export type Match = { player: Board; enemy: Board; turn: Side; winner: Side | null; size?: number; turnRule?: 'alternate' | 'after-sink' }
 type Placement = Omit<Ship, 'id'>
 
 export const BOARD_SIZE = 10
@@ -169,7 +169,8 @@ export function fire(match: Match, side: Side, cell: Cell): Match {
 
   const updated = { ...board, shots: [...board.shots, shot] }
   const win = shot.result === 'sunk' && updated.ships.every(current => isSunk(updated, current))
-  const passesTurn = !win && (shot.result === 'miss' || match.turnRule === 'alternate')
+  const passesTurn = !win && (shot.result === 'miss' || match.turnRule === 'alternate'
+    || (shot.result === 'sunk' && match.turnRule === 'after-sink'))
   return {
     ...match,
     [opponent]: updated,

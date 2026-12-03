@@ -22,6 +22,7 @@ export const ABILITIES: Record<ShipModel, Ability> = {
   'aurora-cutter': 'smoke',
   'tea-junk': 'sonar',
   'lantern-skiff': 'flare',
+  'free-breeze': 'smoke',
 };
 
 export const ABILITY_INFO: Record<Ability, { name: string; role: string; description: string }> = {
@@ -89,7 +90,7 @@ for (let first = 0; first < SHIP_CATALOG.length - 2; first++) {
 
 const opponentCandidates = candidates.filter(({ ships }) =>
   !ships.some((ship) => ship === 'reef-skipper' || ship === 'aurora-cutter'
-    || ship === 'tea-junk' || ship === 'lantern-skiff'));
+    || ship === 'tea-junk' || ship === 'lantern-skiff' || ship === 'free-breeze'));
 
 export function normalizeLoadout(value: unknown, owned: readonly ShipModel[]): FleetLoadout {
   if (validateLoadout(value) && value.ships.every((ship) => owned.includes(ship))) {

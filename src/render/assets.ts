@@ -43,6 +43,7 @@ const palettes: Record<ShipModel, Palette> = {
   'aurora-cutter': { ...timber, keel: '#233241', hull: '#284d66', shadow: '#223d54', trim: '#d8b774', rig: '#514a52', canvas: '#97dac4', canvasShade: '#438c8c', flag: '#44a592', glass: '#e0f7bf' },
   'tea-junk': { ...timber, keel: '#443b30', hull: '#56634b', shadow: '#3e5247', trim: '#ebbf74', rig: '#754134', canvas: '#d6774f', canvasShade: '#ab4f43', flag: '#f6d396', glass: '#ffba82' },
   'lantern-skiff': { ...timber, keel: '#243b3c', hull: '#236f6b', shadow: '#174c50', trim: '#e7a855', rig: '#704535', canvas: '#f5e0b1', canvasShade: '#d5ab78', flag: '#a95536', glass: '#ffe080' },
+  'free-breeze': { ...timber, keel: '#263454', hull: '#40567d', shadow: '#314365', trim: '#e4d4b2', deck: '#eccda0', deckShadow: '#cda77a', rig: '#805b4d', canvas: '#fcf1d2', canvasShade: '#d7e5db', flag: '#389cae' },
 };
 
 class VoxelModel {
@@ -554,6 +555,45 @@ function lanternSkiff(model: VoxelModel, palette: Palette): void {
   }
 }
 
+function regattaSail(model: VoxelModel, palette: Palette, sail: {
+  left: number; right: number; bottom: number; top: number; peak: number;
+}): void {
+  for (let y = sail.bottom; y <= sail.top; y++) {
+    const rise = (y - sail.bottom) / (sail.top - sail.bottom);
+    const left = Math.ceil(sail.left + (sail.peak - sail.left) * rise);
+    const right = Math.floor(sail.right + (sail.peak - sail.right) * rise);
+    for (let x = left; x <= right; x++) {
+      const seam = y - sail.bottom - Math.floor((x - sail.left) * 0.7);
+      const stripe = (seam >= 6 && seam <= 9) || (seam >= 12 && seam <= 13);
+      const edge = x === left || x === right || y === sail.bottom;
+      const fold = Math.round(2 * Math.sin(Math.PI * (x - left) / Math.max(1, right - left)) * (1 - rise));
+      model.box(x, y, fold, 1, 1, 2, edge ? palette.canvasShade : stripe ? palette.flag : palette.canvas);
+    }
+  }
+}
+
+function freeBreeze(model: VoxelModel, palette: Palette): void {
+  const hull = { rear: -22, bow: 20, beam: 6, depth: 4, deck: 2 };
+  makeHull(model, hull, palette);
+  bowsprit(model, hull.bow, 3, palette);
+  model.box(-15, 3, -3, 8, 1, 7, palette.deckShadow);
+  model.box(-14, 3, -2, 6, 1, 5, palette.shadow);
+  model.box(-20, 2, 0, 6, 2, 1, palette.rig);
+  model.box(-3, 3, -3, 8, 1, 7, palette.deck);
+  model.box(-2, 4, -2, 6, 1, 5, palette.trim);
+  for (const sign of [-1, 1]) {
+    for (let x = -18; x <= 17; x++) model.put(x, 1, sign * halfBeam(x, hull), palette.flag);
+  }
+
+  mast(model, 1, hull.deck, 42, palette);
+  model.box(-8, 39, -1, 6, 2, 1, '#c16e54');
+  model.put(-9, 39, -1, '#c16e54');
+  regattaSail(model, palette, { left: -18, right: 0, bottom: 9, top: 40, peak: 0 });
+  regattaSail(model, palette, { left: 4, right: 19, bottom: 7, top: 30, peak: 4 });
+  model.box(-19, 8, 0, 21, 1, 2, palette.rig);
+  for (let x = 4; x <= 20; x++) model.put(x, 30 - Math.floor((x - 4) * 23 / 16), 0, palette.rig);
+}
+
 const builders: Record<ShipModel, (model: VoxelModel, palette: Palette) => void> = {
   rowboat,
   launch,
@@ -567,6 +607,7 @@ const builders: Record<ShipModel, (model: VoxelModel, palette: Palette) => void>
   'aurora-cutter': auroraCutter,
   'tea-junk': teaJunk,
   'lantern-skiff': lanternSkiff,
+  'free-breeze': freeBreeze,
 };
 
 export class ShipAssets {

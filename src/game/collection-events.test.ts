@@ -73,8 +73,54 @@ test('ordinary matches keep the turn on a hit or sink', () => {
   assert.equal(fire(sink, 'player', { row: 5, col: 0 }).turn, 'enemy');
 });
 
+test('the regatta uses a legal 7×7 board and hands over the turn on a sink or a miss', () => {
+  const regatta = findCollectionEvent('white-sails');
+  assert.ok(regatta);
+  assert.equal(regatta.reward, 'free-breeze');
+  assert.deepEqual(regatta.fleet, [3, 2, 2, 1]);
+  let match = startCollectionEvent(regatta, regatta.enemy);
+  assert.equal(match.size, 7);
+  assert.equal(match.turn, 'player');
+  assert.equal(match.turnRule, 'after-sink');
+
+  for (const [index, target] of shipCells(regatta.enemy[0]).entries()) {
+    match = fire(match, 'player', target);
+    assert.equal(match.enemy.shots.at(-1)?.result, index === 2 ? 'sunk' : 'hit');
+    assert.equal(match.turn, index === 2 ? 'enemy' : 'player');
+  }
+  const singleton = regatta.enemy[3].start;
+  match = fire(match, 'enemy', singleton);
+  assert.equal(match.player.shots.at(-1)?.result, 'sunk');
+  assert.equal(match.turn, 'player');
+  match = fire(match, 'player', { row: 6, col: 0 });
+  assert.equal(match.enemy.shots.at(-1)?.result, 'miss');
+  assert.equal(match.turn, 'enemy');
+  match = fire(match, 'enemy', regatta.enemy[0].start);
+  assert.equal(match.player.shots.at(-1)?.result, 'hit');
+  assert.equal(match.turn, 'enemy');
+});
+
+test('the regatta ends as soon as either captain sinks the last ship', () => {
+  const regatta = findCollectionEvent('white-sails')!;
+  for (const captain of ['player', 'enemy'] as const) {
+    const other = captain === 'player' ? 'enemy' : 'player';
+    let match = { ...startCollectionEvent(regatta, regatta.enemy), turn: captain };
+    for (const [index, ship] of regatta.enemy.entries()) {
+      for (const target of shipCells(ship)) match = fire(match, captain, target);
+      if (index === regatta.enemy.length - 1) break;
+      assert.equal(match.winner, null);
+      assert.equal(match.turn, other);
+      match = fire(match, other, { row: 6, col: index });
+    }
+    assert.equal(match.winner, captain);
+    assert.equal(match.turn, captain);
+    assert.equal(fire(match, other, { row: 0, col: 0 }), match);
+  }
+});
+
 test('event progress keeps known completions once and drops malformed values', () => {
   assert.deepEqual(normalizeEventProgress(undefined), []);
   assert.deepEqual(normalizeEventProgress({ completed: ['lantern-festival'] }), []);
   assert.deepEqual(normalizeEventProgress(['lantern-festival', 'unknown', null, 'lantern-festival']), ['lantern-festival']);
+  assert.deepEqual(normalizeEventProgress(['white-sails', 'lantern-festival', 'white-sails']), ['lantern-festival', 'white-sails']);
 });

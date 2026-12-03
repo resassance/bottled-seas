@@ -2,7 +2,7 @@ import type { ShipModel } from '../render/catalog.ts';
 import { createFleetMatch } from './classic.ts';
 import type { Difficulty, Match, Ship } from './classic.ts';
 
-export type CollectionEventId = 'lantern-festival';
+export type CollectionEventId = 'lantern-festival' | 'white-sails';
 
 export type CollectionEvent = {
   id: CollectionEventId;
@@ -14,10 +14,15 @@ export type CollectionEvent = {
   fleet: number[];
   enemy: Ship[];
   difficulty: Difficulty;
+  turnRule: NonNullable<Match['turnRule']>;
   reward: ShipModel;
 };
 
 export const ALTERNATE_TURN_RULE = 'После каждого выстрела ход переходит к сопернику, в том числе при попадании.';
+export const TURN_RULE_TEXT: Record<NonNullable<Match['turnRule']>, string> = {
+  alternate: ALTERNATE_TURN_RULE,
+  'after-sink': 'После промаха или потопления ход переходит сопернику. Обычное попадание даёт ещё один выстрел.',
+};
 
 export const COLLECTION_EVENTS: CollectionEvent[] = [
   {
@@ -34,7 +39,26 @@ export const COLLECTION_EVENTS: CollectionEvent[] = [
       { id: 2, length: 1, start: { row: 5, col: 5 }, orientation: 'horizontal' },
     ],
     difficulty: 'relaxed',
+    turnRule: 'alternate',
     reward: 'lantern-skiff',
+  },
+  {
+    id: 'white-sails',
+    title: 'Регата белых парусов',
+    location: 'Парусная бухта',
+    description: 'У причала поднимают белые паруса. Капитан Ива приглашает на дуэль по правилам регаты. Победитель заберёт «Вольный бриз» в свою коллекцию.',
+    opponent: 'Капитан Ива',
+    size: 7,
+    fleet: [3, 2, 2, 1],
+    enemy: [
+      { id: 0, length: 3, start: { row: 0, col: 1 }, orientation: 'horizontal' },
+      { id: 1, length: 2, start: { row: 2, col: 5 }, orientation: 'vertical' },
+      { id: 2, length: 2, start: { row: 4, col: 1 }, orientation: 'horizontal' },
+      { id: 3, length: 1, start: { row: 6, col: 6 }, orientation: 'horizontal' },
+    ],
+    difficulty: 'relaxed',
+    turnRule: 'after-sink',
+    reward: 'free-breeze',
   },
 ];
 
@@ -43,7 +67,7 @@ export function findCollectionEvent(id: string): CollectionEvent | undefined {
 }
 
 export function startCollectionEvent(event: CollectionEvent, placement: Ship[]): Match {
-  return { ...createFleetMatch(placement, event.fleet, event.enemy, event.fleet, event.size), turnRule: 'alternate' };
+  return { ...createFleetMatch(placement, event.fleet, event.enemy, event.fleet, event.size), turnRule: event.turnRule };
 }
 
 export function normalizeEventProgress(value: unknown): CollectionEventId[] {

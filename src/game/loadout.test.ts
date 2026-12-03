@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  DEFAULT_LOADOUT, chooseOpponentLoadout, fleetLengths, normalizeLoadout, validateLoadout,
+  ABILITIES, DEFAULT_LOADOUT, chooseOpponentLoadout, fleetLengths, normalizeLoadout, validateLoadout,
   type FleetLoadout,
 } from './loadout.ts';
 import type { ShipModel } from '../render/catalog.ts';
@@ -67,5 +67,17 @@ test('matching creates several different valid bot fleets with the same total de
       matches.add(opponent.ships.join(','));
     }
     assert.ok(matches.size >= 3);
+  }
+});
+
+test('the regatta reward can use smoke in an owned fleet and stays out of bot draws', () => {
+  const racer = loadout(['rowboat', 'free-breeze', 'galleon'], 'compass');
+  assert.equal(validateLoadout(racer), true);
+  assert.deepEqual(fleetLengths(racer), [1, 2, 4]);
+  assert.equal(ABILITIES['free-breeze'], 'smoke');
+  assert.deepEqual(normalizeLoadout(racer, starters), DEFAULT_LOADOUT);
+  assert.deepEqual(normalizeLoadout(racer, [...starters, 'free-breeze']), racer);
+  for (let step = 0; step < 60; step++) {
+    assert.ok(!chooseOpponentLoadout(DEFAULT_LOADOUT, () => step / 60).ships.includes('free-breeze'));
   }
 });

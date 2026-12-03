@@ -58,7 +58,7 @@ export function Collection({ selected, onSelect }: { selected?: ShipModel; onSel
           <LockKeyhole size={36} strokeWidth={1.3} />
           <p>{event ? `Награда за победу в событии «${event.title}».`
             : duelReward ? 'Открывается за победы в морском бою или может выпасть из бутылки.' : 'Этот корабль можно найти в коллекционной бутылке.'}</p>
-          <a className="button primary" href={event ? '#events' : duelReward ? '#battle' : '#bottles'}>
+          <a className="button primary" href={event ? `#events/featured/${event.id}` : duelReward ? '#battle' : '#bottles'}>
             {event ? 'К событию' : duelReward ? 'Начать бой' : 'К бутылкам'}
           </a>
         </div>}

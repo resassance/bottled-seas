@@ -10,7 +10,7 @@ import {
 import type { Board, Cell, Difficulty, Match, Orientation, Ship, Shot, Side } from '../game/classic.ts';
 import { startMission } from '../game/campaign.ts';
 import type { Mission } from '../game/campaign.ts';
-import { ALTERNATE_TURN_RULE, startCollectionEvent } from '../game/collection-events.ts';
+import { TURN_RULE_TEXT, startCollectionEvent } from '../game/collection-events.ts';
 import type { CollectionEvent } from '../game/collection-events.ts';
 import { startExpeditionBattle } from '../game/expeditions.ts';
 import type { ExpeditionLeg, ExpeditionTicket } from '../game/expeditions.ts';
@@ -220,6 +220,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
   const remote = online?.room.battle;
   const loadout = remote?.expanded?.loadout ?? online?.room.self.loadout ?? localLoadout;
   const scenario = mission ?? expedition?.leg ?? collectionEvent;
+  const turnRule = collectionEvent?.turnRule ?? expedition?.leg.turnRule;
   const ticket = expedition?.ticket;
   const fleet = useMemo(() => scenario?.fleet ?? (expanded ? fleetLengths(loadout) : FLEET), [scenario, expanded, loadout]);
   const size = scenario?.size ?? BOARD_SIZE;
@@ -533,7 +534,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
         <span className="battle-heading-rose" aria-hidden="true"><Compass size={23} strokeWidth={1.2} /></span>
       </header>}
       {expedition && !match && <p className="battle-placement-hint">{expedition.leg.description}</p>}
-      {(collectionEvent || expedition?.leg.turnRule === 'alternate') && !match && <p className="battle-placement-hint">{ALTERNATE_TURN_RULE}</p>}
+      {turnRule && !match && <p className="battle-placement-hint">{TURN_RULE_TEXT[turnRule]}</p>}
 
       {!online && !scenario && !match && <nav className="battle-modes" aria-label="Режим морского боя">
         <a href="#battle" aria-current={expanded ? undefined : 'page'}>Классика</a>
@@ -644,7 +645,9 @@ export function Battle({ expanded, mission, expedition, collectionEvent, online,
             </button> : <button type="button" className={mission ? 'button ghost' : 'button primary'} onClick={replay}>
               <RotateCcw size={17} aria-hidden="true" /> {mission || collectionEvent ? 'Повторить бой' : 'Новая дуэль'}
             </button>}
-            {collectionEvent && <a className="button ghost" href="#events">К событию <ArrowRight size={17} aria-hidden="true" /></a>}
+            {collectionEvent && <a className="button ghost" href={`#events/featured/${collectionEvent.id}`}>
+              К событию <ArrowRight size={17} aria-hidden="true" />
+            </a>}
             {matchmaking && <a className="button ghost" href="#captain">Журнал капитана <ArrowRight size={17} aria-hidden="true" /></a>}
             {online?.room.peer?.rematch && !online.room.self.rematch && <p role="status">{onlineOpponent} предлагает реванш.</p>}
             {unlock && <button type="button" className="button ghost" onClick={onCollection}>В коллекцию <ArrowRight size={17} aria-hidden="true" /></button>}

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ArrowRight, ArrowRightLeft, Check, Gift, LockKeyhole, MapPin, Telescope } from 'lucide-react';
-import { ALTERNATE_TURN_RULE, COLLECTION_EVENTS } from '../game/collection-events.ts';
+import { COLLECTION_EVENTS, TURN_RULE_TEXT } from '../game/collection-events.ts';
 import type { CollectionEventId } from '../game/collection-events.ts';
 import { SHIP_CATALOG } from '../render/catalog.ts';
 import type { ShipModel } from '../render/catalog.ts';
@@ -135,59 +135,156 @@ function paintHarbor(canvas: HTMLCanvasElement) {
   }
 }
 
-function FestivalHarbor() {
+function sailingBoat(context: CanvasRenderingContext2D, x: number, y: number, scale: number, hull: string) {
+  context.save();
+  context.translate(x, y);
+  context.scale(scale, scale);
+  context.fillStyle = '#24667860';
+  context.fillRect(-39, 14, 83, 2);
+  context.fillRect(-28, 18, 49, 1);
+  polygon(context, '#4d565d', [[-43, -2], [-15, 2], [34, 2], [48, -6], [40, 6], [26, 11], [-26, 11], [-37, 5]]);
+  polygon(context, hull, [[-41, -2], [-14, 0], [36, 0], [45, -5], [39, 1], [27, 6], [-28, 6]]);
+  context.fillStyle = '#a9774e';
+  context.fillRect(0, -62, 3, 62);
+  polygon(context, '#fff0c8', [[3, -58], [10, -58], [10, -48], [17, -48], [17, -38], [24, -38], [24, -25],
+    [31, -25], [31, -12], [4, -12]]);
+  polygon(context, '#dbdcc3', [[10, -48], [17, -38], [24, -25], [31, -12], [10, -12]]);
+  polygon(context, '#fff9e1', [[-3, -48], [-3, -10], [-32, -10], [-24, -24], [-18, -24], [-18, -34], [-11, -34]]);
+  polygon(context, hull, [[3, -62], [17, -60], [11, -55], [3, -56]]);
+  context.restore();
+}
+
+function paintRegatta(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('2d');
+  if (!context) return;
+
+  const sky = context.createLinearGradient(0, 0, 0, 117);
+  sky.addColorStop(0, '#73bbce');
+  sky.addColorStop(1, '#c6e4d3');
+  context.fillStyle = sky;
+  context.fillRect(0, 0, width, 117);
+  const water = context.createLinearGradient(0, 107, 0, height);
+  water.addColorStop(0, '#338da9');
+  water.addColorStop(0.56, '#309fac');
+  water.addColorStop(1, '#66c3bc');
+  context.fillStyle = water;
+  context.fillRect(0, 107, width, height - 107);
+  context.fillStyle = '#fff0bd';
+  context.fillRect(468, 28, 31, 30);
+  context.fillStyle = '#eef0d385';
+  for (const [x, y, w] of [[61, 38, 82], [72, 33, 44], [187, 59, 70], [209, 54, 29], [529, 68, 61], [545, 62, 33]]) {
+    context.fillRect(x, y, w, 4);
+  }
+  polygon(context, '#83bdad', [[0, 110], [0, 99], [37, 99], [37, 93], [62, 93], [62, 99], [87, 99], [104, 111]]);
+  polygon(context, '#85bdb3', [[403, 109], [425, 101], [462, 101], [462, 95], [482, 95], [482, 101], [528, 101], [552, 110]]);
+  for (let index = 0; index < 52; index++) {
+    const x = (index * 97 + 14) % width;
+    const y = 110 + (index * 37) % 171;
+    context.fillStyle = index % 3 ? '#92d3c981' : '#e4edd88f';
+    context.fillRect(x, y, 11 + index % 8 * 5, y > 188 ? 2 : 1);
+  }
+  for (let index = 0; index < 9; index++) {
+    context.fillStyle = '#f9e8b87c';
+    context.fillRect(465 + index % 3 * 5 - index * 2, 112 + index * 7, 23 + index * 3, 2);
+  }
+
+  polygon(context, '#86c5ae', [[0, 153], [67, 150], [122, 172], [146, 200], [121, 228], [0, 248]]);
+  polygon(context, '#e2bd81', [[0, 147], [57, 146], [111, 162], [131, 187], [120, 214], [68, 221], [0, 240]]);
+  const sand = ['#f0d59a', '#c89c71', '#a88069'] as const;
+  const stone = ['#ddb985', '#b18668', '#897461'] as const;
+  block(context, 0, 166, 60, 40, 19, sand);
+  block(context, 0, 145, 37, 26, 15, stone);
+  block(context, 69, 191, 30, 16, 8, sand);
+  block(context, 22, 194, 23, 17, 10, stone);
+
+  sailingBoat(context, 238, 143, 0.54, '#ac7b6b');
+  sailingBoat(context, 408, 163, 0.73, '#599692');
+  sailingBoat(context, 311, 226, 1.17, '#be7359');
+
+  polygon(context, '#6eb7a4', [[465, 272], [477, 242], [523, 215], [582, 205], [620, 210], [620, 284], [474, 284]]);
+  polygon(context, '#f0cd8b', [[481, 276], [490, 248], [529, 220], [582, 211], [620, 219], [620, 284], [491, 284]]);
+  block(context, 532, 236, 50, 39, 20, stone);
+  block(context, 554, 219, 39, 25, 19, sand);
+  block(context, 508, 256, 40, 20, 16, sand);
+  block(context, 495, 267, 19, 10, 12, stone);
+  const timber = ['#d6aa74', '#ac805e', '#795d53'] as const;
+  block(context, 563, 188, 5, 49, 4, timber);
+  polygon(context, '#d77a61', [[568, 184], [592, 190], [568, 198]]);
+
+  context.fillStyle = '#8c7158';
+  context.fillRect(39, 102, 3, 47);
+  context.beginPath();
+  context.moveTo(-5, 89);
+  context.quadraticCurveTo(48, 111, 137, 78);
+  context.strokeStyle = '#886f55';
+  context.lineWidth = 2;
+  context.stroke();
+  for (const [x, y, color] of [[10, 93, '#d97e63'], [31, 96, '#f1d68e'], [56, 96, '#6ea5a0'],
+    [82, 92, '#d97e63'], [107, 87, '#f1d68e']] as const) {
+    polygon(context, color, [[x, y], [x + 14, y - 1], [x + 8, y + 12]]);
+  }
+}
+
+function EventHarbor({ event }: { event: CollectionEventId }) {
+  const isRegatta = event === 'white-sails';
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (canvas.current) paintHarbor(canvas.current);
-  }, []);
-  return <div className="collection-event-harbor" aria-hidden="true">
+    if (canvas.current) (isRegatta ? paintRegatta : paintHarbor)(canvas.current);
+  }, [isRegatta]);
+  return <div className="collection-event-harbor" data-event={event} aria-hidden="true">
     <canvas width={width} height={height} ref={canvas} />
   </div>;
 }
 
-export function CollectionEvents({ completed, onStart, onInspect }: {
+export function CollectionEvents({ completed, selected, onSelect, onStart, onInspect }: {
   completed: readonly CollectionEventId[];
+  selected?: CollectionEventId;
+  onSelect: (id: CollectionEventId) => void;
   onStart: (id: CollectionEventId) => void;
   onInspect: (id: ShipModel) => void;
 }) {
+  const event = COLLECTION_EVENTS.find(({ id }) => id === selected) ?? COLLECTION_EVENTS[0]!;
+  const ship = SHIP_CATALOG.find(({ id }) => id === event.reward);
+  const earned = completed.includes(event.id);
+  const RewardIcon = earned ? Check : LockKeyhole;
+
   return <section className="collection-events" aria-labelledby="collection-events-title">
     <h1 id="collection-events-title">События</h1>
-    {COLLECTION_EVENTS.map((event) => {
-      const ship = SHIP_CATALOG.find(({ id }) => id === event.reward);
-      const earned = completed.includes(event.id);
-      const RewardIcon = earned ? Check : LockKeyhole;
-      return <article key={event.id} className="collection-event" aria-labelledby={`event-title-${event.id}`}>
-        <FestivalHarbor />
-        <div className="collection-event-content">
-          <header>
-            <p className="collection-event-location"><MapPin size={14} aria-hidden="true" /> {event.location}</p>
-            <h2 id={`event-title-${event.id}`}>{event.title}</h2>
-            <p className="collection-event-description">{event.description}</p>
-          </header>
-          <p className="collection-event-match">{event.opponent} · {event.size}×{event.size}</p>
-          <div className="collection-event-rule">
-            <ArrowRightLeft size={19} aria-hidden="true" />
-            <p>{ALTERNATE_TURN_RULE}</p>
-          </div>
-          <div className="collection-event-actions">
-            <button type="button" className="button primary" onClick={() => onStart(event.id)}>
-              {earned ? 'Повторить бой' : 'Принять вызов'} <ArrowRight size={16} aria-hidden="true" />
-            </button>
-            {earned && ship && <button type="button" className="button ghost" onClick={() => onInspect(ship.id)}>
-              <Telescope size={17} aria-hidden="true" /> Осмотреть корабль
-            </button>}
-          </div>
-          {ship && <div className="collection-event-reward" data-earned={earned || undefined}>
-            <Gift size={21} aria-hidden="true" />
-            <div>
-              <p>{earned ? 'В коллекции' : 'За первую победу'}</p>
-              <h3>{ship.name}</h3>
-              <p>{ship.rarity}</p>
-            </div>
-            <RewardIcon size={17} aria-hidden="true" />
-          </div>}
+    <div className="collection-event-picker" role="group" aria-label="Коллекционные события">
+      {COLLECTION_EVENTS.map(({ id, title }) => <button key={id} type="button" className="button ghost"
+        aria-pressed={id === event.id} onClick={() => onSelect(id)}>{title}</button>)}
+    </div>
+    <article key={event.id} className="collection-event" aria-labelledby={`event-title-${event.id}`}>
+      <EventHarbor event={event.id} />
+      <div className="collection-event-content">
+        <header>
+          <p className="collection-event-location"><MapPin size={14} aria-hidden="true" /> {event.location}</p>
+          <h2 id={`event-title-${event.id}`}>{event.title}</h2>
+          <p className="collection-event-description">{event.description}</p>
+        </header>
+        <p className="collection-event-match">{event.opponent} · {event.size}×{event.size}</p>
+        <div className="collection-event-rule">
+          <ArrowRightLeft size={19} aria-hidden="true" />
+          <p>{TURN_RULE_TEXT[event.turnRule]}</p>
         </div>
-      </article>;
-    })}
+        <div className="collection-event-actions">
+          <button type="button" className="button primary" onClick={() => onStart(event.id)}>
+            {earned ? 'Повторить бой' : 'Принять вызов'} <ArrowRight size={16} aria-hidden="true" />
+          </button>
+          {earned && ship && <button type="button" className="button ghost" onClick={() => onInspect(ship.id)}>
+            <Telescope size={17} aria-hidden="true" /> Осмотреть корабль
+          </button>}
+        </div>
+        {ship && <div className="collection-event-reward" data-earned={earned || undefined}>
+          <Gift size={21} aria-hidden="true" />
+          <div>
+            <p>{earned ? 'В коллекции' : 'За первую победу'}</p>
+            <h3>{ship.name}</h3>
+            <p>{ship.rarity}</p>
+          </div>
+          <RewardIcon size={17} aria-hidden="true" />
+        </div>}
+      </div>
+    </article>
   </section>;
 }

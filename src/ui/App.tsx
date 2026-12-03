@@ -4,7 +4,8 @@ import {
   Settings2, ShipWheel, Swords, Telescope, Users,
 } from 'lucide-react';
 import { findMission, missionAvailable } from '../game/campaign.ts';
-import { ALTERNATE_TURN_RULE, findCollectionEvent } from '../game/collection-events.ts';
+import type { Match } from '../game/classic.ts';
+import { COLLECTION_EVENTS, TURN_RULE_TEXT, findCollectionEvent } from '../game/collection-events.ts';
 import { findExpedition } from '../game/expeditions.ts';
 import type { Expedition, ExpeditionId, ExpeditionLeg } from '../game/expeditions.ts';
 import { SHIP_CATALOG } from '../render/catalog.ts';
@@ -58,7 +59,11 @@ function currentRoute() {
     return { page: 'expeditions' as const, expedition, leg: expedition?.legs.find((leg) => leg.id === id) };
   }
   if (hash === 'events') {
-    return { page: 'events' as const, event: section && !id ? findCollectionEvent(section) : undefined };
+    return {
+      page: 'events' as const,
+      event: section && !id ? findCollectionEvent(section) : undefined,
+      featuredEvent: section === 'featured' && id && !extra ? findCollectionEvent(id) : undefined,
+    };
   }
   const page = hash === 'expanded' || hash === 'shipyard' || hash === 'bottles' ? hash
     : NAV.find((page) => page.id === hash)?.id ?? 'workshop';
@@ -126,6 +131,7 @@ export function App() {
   }
 
   const { page } = route;
+  const describedEvent = page === 'events' ? route.event ?? route.featuredEvent ?? COLLECTION_EVENTS[0] : undefined;
   const mission = route.mission && missionAvailable(progress, route.mission.id) ? route.mission : undefined;
   const showReward = route.reward && progress.cleared.includes(route.reward) ? route.reward : undefined;
   const isWorkshop = page === 'workshop';
@@ -136,7 +142,7 @@ export function App() {
     : page === 'bottles' ? 'collection' : page === 'expeditions' || page === 'events' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
     : page === 'expeditions' ? route.expedition && route.leg ? [`expeditions/${route.expedition.id}`, 'Экспедиции'] : ['campaign', 'Кампания']
-    : page === 'events' ? route.event ? ['events', 'События'] : ['campaign', 'Кампания']
+    : page === 'events' ? route.event ? [`events/featured/${route.event.id}`, 'События'] : ['campaign', 'Кампания']
     : page === 'bottles' ? ['collection', 'Коллекция']
     : isShowcase ? ['crew', 'Друзья']
     : page === 'captain' || page === 'crew' ? ['online', 'Сетевой бой'] : ['workshop', 'Мастерская'];
@@ -168,7 +174,8 @@ export function App() {
       {page === 'events' && (route.event
         ? <Battle key={route.event.id} expanded={false} collectionEvent={route.event}
           onCollection={() => { if (route.event) inspect(route.event.reward); }} />
-        : <CollectionEvents completed={completedEvents} onInspect={inspect}
+        : <CollectionEvents completed={completedEvents} selected={route.featuredEvent?.id} onInspect={inspect}
+          onSelect={(id) => { location.hash = `events/featured/${id}`; }}
           onStart={(id) => { location.hash = `events/${id}`; }} />)}
       {page === 'shipyard' && <Shipyard />}
       {page === 'collection' && <Collection selected={selected} onSelect={setSelected} />}
@@ -185,8 +192,8 @@ export function App() {
       </a>)}
     </nav>}
 
-    {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg ?? route.event}
-      alternateTurns={Boolean(route.event) || route.leg?.turnRule === 'alternate'}
+    {rules && <Rules expanded={isExpanded} scenario={mission ?? route.leg ?? describedEvent}
+      turnRule={describedEvent?.turnRule ?? route.leg?.turnRule}
       network={page === 'captain' || page === 'crew' || isShowcase ? 'online' : network} onClose={() => setRules(false)} />}
   </div>;
 }
@@ -242,8 +249,8 @@ function Shipyard() {
     onCancel={() => { location.hash = 'expanded'; }} />;
 }
 
-function Rules({ expanded, scenario, alternateTurns, network, onClose }: {
-  expanded: boolean; scenario?: { title: string; size: number }; alternateTurns: boolean;
+function Rules({ expanded, scenario, turnRule, network, onClose }: {
+  expanded: boolean; scenario?: { title: string; size: number }; turnRule?: Match['turnRule'];
   network?: 'friends' | 'online'; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -268,7 +275,7 @@ function Rules({ expanded, scenario, alternateTurns, network, onClose }: {
         : expanded ? <li>Выберите три корабля общей длиной от шести до восьми клеток. У соперника столько же палуб.</li>
         : <li>Расставьте 10 кораблей на поле 10×10. Между кораблями оставьте зазор, в том числе по диагонали.</li>}
       {expanded && <li>Между кораблями оставьте зазор, в том числе по диагонали. Каждый корабль может применить способность один раз, пока он на плаву.</li>}
-      <li>Выберите клетку в водах соперника. {alternateTurns ? ALTERNATE_TURN_RULE
+      <li>Выберите клетку в водах соперника. {turnRule ? TURN_RULE_TEXT[turnRule]
         : 'После попадания стреляйте снова. После промаха ходит соперник.'}</li>
       <li>Побеждает капитан, который первым потопит весь вражеский флот.</li>
     </ol>
