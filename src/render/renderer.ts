@@ -1,6 +1,7 @@
 import { ACESFilmicToneMapping, Vector2, WebGLRenderer } from 'three';
 import type { Camera, Scene } from 'three';
 import type { Settings } from '../profile-data.ts';
+import { FrameClock } from './frame-clock.ts';
 
 export type Metrics = { fps: number; calls: number; triangles: number };
 export type Viewport = { x: number; y: number; width: number; height: number };
@@ -28,10 +29,10 @@ export class Surface {
   private width = 0;
   private height = 0;
   private resolution = 1;
-  private lastFrame = 0;
-  private average = 0;
-  private windowStart = 0;
+  private readonly clock = new FrameClock();
+  private windowStart: number | undefined;
   private count = 0;
+  private slowWindows = 0;
   private time = 0;
   private readonly drawingSize = new Vector2();
   private readonly resizeObserver: ResizeObserver;
@@ -69,8 +70,8 @@ export class Surface {
     const qualityChanged = this.settings.quality !== settings.quality;
     this.settings = settings;
     if (qualityChanged) {
+      this.pause();
       this.resolution = 1;
-      this.average = 0;
       this.resize();
     }
     this.invalidate();
@@ -128,10 +129,10 @@ export class Surface {
   private pause() {
     if (this.frame) cancelAnimationFrame(this.frame);
     this.frame = 0;
-    this.lastFrame = 0;
-    this.average = 0;
+    this.clock.reset();
     this.count = 0;
-    this.windowStart = 0;
+    this.windowStart = undefined;
+    this.slowWindows = 0;
   }
 
   private schedule = () => {
@@ -146,15 +147,19 @@ export class Surface {
       return;
     }
     const profile = renderProfile(this.settings.quality);
-    const elapsed = now - this.lastFrame;
-    if (elapsed < 1000 / profile.fps - 1) {
+    const elapsed = this.clock.advance(now, profile.fps);
+    if (elapsed === undefined) {
       this.schedule();
       return;
     }
-    if (!this.windowStart) this.windowStart = now;
-    const continuing = this.lastFrame > 0;
-    this.lastFrame = now;
-    const delta = continuing ? Math.min(elapsed / 1000, 0.14) : 1 / profile.fps;
+    if (this.windowStart === undefined) {
+      this.windowStart = now;
+      this.count = 0;
+      this.slowWindows = 0;
+    } else {
+      this.count++;
+    }
+    const delta = Math.min(elapsed / 1000, 0.14);
     this.time += delta;
     this.renderer.info.reset();
     this.renderer.setScissorTest(false);
@@ -163,17 +168,16 @@ export class Surface {
     this.dirty = false;
     const animating = this.draw(this, this.time, delta, { x: 0, y: 0, width: this.width, height: this.height });
     if (!this.canvas.dataset.ready) this.canvas.dataset.ready = 'true';
-    this.count++;
-    if (continuing && elapsed < 500) {
-      this.average = this.average ? this.average * 0.94 + elapsed * 0.06 : elapsed;
-    }
-
-    if (now - this.windowStart >= 1000) {
+    const duration = now - this.windowStart;
+    if (duration >= 1000) {
+      const fps = this.count * 1000 / duration;
       if (this.settings.stats) {
         const { calls, triangles } = this.renderer.info.render;
-        this.onMetrics({ fps: Math.round(this.count * 1000 / (now - this.windowStart)), calls, triangles });
+        this.onMetrics({ fps: Math.round(fps), calls, triangles });
       }
-      if (this.settings.quality === 'auto' && this.average > 1000 / profile.fps * 1.24 && this.resolution > 0.68) {
+      this.slowWindows = fps < profile.fps / 1.24 ? this.slowWindows + 1 : 0;
+      if (this.settings.quality === 'auto' && this.slowWindows >= 2 && this.resolution > 0.68) {
+        this.slowWindows = 0;
         this.resolution *= 0.86;
         this.resize();
       }
@@ -181,7 +185,7 @@ export class Surface {
       this.windowStart = now;
     }
     if (this.settings.motion || animating || this.settings.stats || this.dirty) this.schedule();
-    else this.lastFrame = 0;
+    else this.pause();
   };
 
   dispose() {
