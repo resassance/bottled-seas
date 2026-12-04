@@ -1,5 +1,6 @@
 import { findMission, missionAvailable, normalizeCampaign } from './game/campaign.ts';
 import type { CampaignProgress, MissionId } from './game/campaign.ts';
+import { normalizeAssignments, trackAssignments, type AssignmentProgress } from './game/assignments.ts';
 import { findChallenge, normalizeChallengeProgress } from './game/challenges.ts';
 import type { ChallengeId } from './game/challenges.ts';
 import { findCollectionEvent, normalizeEventProgress } from './game/collection-events.ts';
@@ -33,6 +34,7 @@ export type Profile = {
   expeditions: ExpeditionProgress;
   challenges: ReturnType<typeof normalizeChallengeProgress>;
   events: CollectionEventId[];
+  assignments: AssignmentProgress;
 };
 
 const STARTER: ShipModel[] = ['rowboat', 'schooner', 'galleon'];
@@ -65,6 +67,7 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
     expeditions: normalizeExpeditions(undefined),
     challenges: {},
     events: [],
+    assignments: normalizeAssignments(undefined),
   };
   try {
     const value = record(JSON.parse(raw ?? 'null'));
@@ -97,6 +100,7 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
       expeditions: normalizeExpeditions(value.expeditions),
       challenges: normalizeChallengeProgress(value.challenges),
       events,
+      assignments: normalizeAssignments(value.assignments),
     };
   } catch {
     return base;
@@ -108,6 +112,7 @@ function finishLocalMatch(profile: Profile, won: boolean, bonus = 0): Profile {
     ...profile,
     matches: profile.matches + 1,
     wins: profile.wins + Number(won),
+    assignments: trackAssignments(profile.assignments, won),
     economy: creditPearls(profile.economy, (won ? DUEL_PEARLS.win : DUEL_PEARLS.loss) + bonus),
   };
 }
@@ -118,6 +123,13 @@ export function finishMatch(profile: Profile, won: boolean): Profile {
     ...finishLocalMatch(profile, won),
     unlocked: prize ? [...profile.unlocked, prize] : profile.unlocked,
   };
+}
+
+export function claimAssignmentRewards(profile: Profile): Profile {
+  const economy = creditPearls(profile.economy, profile.assignments.unclaimed);
+  if (economy === profile.economy) return profile;
+  const credited = economy.pearls - profile.economy.pearls;
+  return { ...profile, economy, assignments: { ...profile.assignments, unclaimed: profile.assignments.unclaimed - credited } };
 }
 
 export function finishCampaignMatch(profile: Profile, id: MissionId, won: boolean): Profile {

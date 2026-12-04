@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  Anchor, ArrowRight, Check, ChevronLeft, Compass, Crosshair, Flag, Gift, LifeBuoy,
+  Anchor, ArrowRight, Check, ChevronLeft, ClipboardList, Compass, Crosshair, Flag, Gift, LifeBuoy,
   LockKeyhole, Map, Navigation, Sparkles, Waves,
 } from 'lucide-react';
 import { MISSIONS, findMission, missionAvailable, type CampaignProgress, type DialogueLine, type Mission, type MissionId } from '../game/campaign.ts';
@@ -293,6 +293,7 @@ export function Campaign({ progress, unlocked, showReward, onSeen, onStart, onCl
         <a className="button ghost" href="#expeditions"><Compass size={17} aria-hidden="true" /> Морские экспедиции <ArrowRight size={16} aria-hidden="true" /></a>
         <a className="button ghost" href="#events"><Sparkles size={17} aria-hidden="true" /> Коллекционные события <ArrowRight size={16} aria-hidden="true" /></a>
         <a className="button ghost" href="#challenges"><Crosshair size={17} aria-hidden="true" /> Испытания <ArrowRight size={16} aria-hidden="true" /></a>
+        <a className="button ghost" href="#assignments"><ClipboardList size={17} aria-hidden="true" /> Поручения <ArrowRight size={16} aria-hidden="true" /></a>
       </div>
     </>}
 

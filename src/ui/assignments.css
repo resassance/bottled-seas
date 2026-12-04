@@ -1,0 +1,49 @@
+.assignments {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.assignments-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px clamp(12px, 4.3vw, 22px);
+  border: 1px solid #4e8179;
+  border-radius: 5px;
+  color: #fff3d2;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 18px, #aad4c726 18px 19px),
+    repeating-linear-gradient(0deg, transparent 0 18px, #aad4c719 18px 19px),
+    linear-gradient(135deg, #255453, #377877);
+  box-shadow: inset 0 1px #93b6a1, 0 3px 8px #315e5440;
+}
+
+.assignments-hero h1 { font-size: clamp(28px, 7.4vw, 42px); line-height: 1.08; }
+.assignments-hero p { margin-top: 6px; color: #f1f6de; font-size: 13px; line-height: 1.4; }
+.assignments-hero > svg { flex-shrink: 0; color: #f2cf8a; }
+
+.assignment-card, .assignment-claim {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #c5ad85;
+  border-radius: 5px;
+  color: #315c51;
+  background: linear-gradient(148deg, #fff8e5, #f3e9cd);
+  box-shadow: inset 0 1px #fffaf0, 0 3px 8px #486b5330;
+}
+
+.assignment-heading { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
+.assignment-heading p { font-size: 11px; font-weight: 700; }
+.assignment-heading h2 { font-size: clamp(21px, 5.3vw, 27px); line-height: 1.13; }
+.assignment-card > p { font-size: 13px; line-height: 1.4; }
+.assignment-bonus, .assignment-progress span, .assignment-claim p { display: flex; align-items: center; gap: 4px; }
+.assignment-bonus { color: #75552f; font-weight: 700; }
+.assignment-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; align-items: center; font-size: 12px; }
+.assignment-progress progress { width: 100%; height: 10px; accent-color: #387c69; }
+.assignment-claim { background: #f4e6be; }
+.assignment-claim .button { justify-content: space-between; min-height: 44px; }
+.assignment-sail { justify-self: start; min-height: 44px; }

@@ -8,7 +8,7 @@ import type { ExpeditionId, ExpeditionTicket } from './game/expeditions.ts';
 import { validateLoadout } from './game/loadout.ts';
 import type { FleetLoadout } from './game/loadout.ts';
 import {
-  claimCampaignReward, decodeProfile, finishCampaignMatch, finishChallenge, finishCollectionEvent, finishExpeditionMatch,
+  claimAssignmentRewards, claimCampaignReward, decodeProfile, finishCampaignMatch, finishChallenge, finishCollectionEvent, finishExpeditionMatch,
   finishMatch, markCampaignSeen, openProfileBottle,
 } from './profile-data.ts';
 import type { Profile, Settings } from './profile-data.ts';
@@ -55,6 +55,7 @@ type Store = {
   setBiome: (id: ExhibitBiome) => Promise<void>;
   setLoadout: (loadout: FleetLoadout) => Promise<void>;
   recordMatch: (won: boolean) => Promise<BattleReward>;
+  claimAssignments: () => Promise<number>;
   recordCampaignMatch: (id: MissionId, won: boolean) => Promise<BattleReward>;
   recordCollectionEvent: (id: CollectionEventId, won: boolean) => Promise<BattleReward>;
   recordChallenge: (id: ChallengeId, shots: number) => Promise<BattleReward>;
@@ -125,6 +126,10 @@ export const useProfile = create<Store>()((set, get) => {
       return profile;
     }),
     recordMatch: (won) => award((profile) => finishMatch(profile, won)),
+    claimAssignments: () => transact((profile) => {
+      const next = claimAssignmentRewards(profile);
+      return { next, result: next.economy.pearls - profile.economy.pearls };
+    }),
     recordCampaignMatch: (id, won) => award((profile) => finishCampaignMatch(profile, id, won)),
     recordCollectionEvent: (id, won) => award((profile) => finishCollectionEvent(profile, id, won)),
     recordChallenge: (id, shots) => award((profile) => finishChallenge(profile, id, shots)),

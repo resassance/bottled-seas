@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimCampaignReward, decodeProfile, finishCampaignMatch, finishChallenge, finishCollectionEvent, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
+import { claimAssignmentRewards, claimCampaignReward, decodeProfile, finishCampaignMatch, finishChallenge, finishCollectionEvent, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
 import { beginExpedition, type ExpeditionTicket } from './game/expeditions.ts';
 
 test('a damaged or unsupported save recovers a playable starter profile', () => {
@@ -160,6 +160,24 @@ test('challenge best scores survive reload and only the first clear pays pearls'
   assert.equal(improved.challenges['nine-shots'], 4);
   assert.equal(improved.economy.pearls, 80);
   assert.equal(finishChallenge(improved, 'nine-shots', 8), improved);
+});
+
+test('finished duels and scenario victories accrue assignment rewards once across reloads', () => {
+  const starter = decodeProfile(null);
+  const lost = finishMatch(starter, false);
+  assert.equal(lost.assignments.unclaimed, 25);
+  assert.equal(lost.economy.pearls, 20);
+  const firstWin = finishCampaignMatch(lost, 'practice', true);
+  const secondWin = finishCollectionEvent(firstWin, 'white-sails', true);
+  const thirdWin = finishMatch(secondWin, true);
+  const restored = decodeProfile(JSON.stringify(thirdWin));
+  assert.equal(restored.assignments.unclaimed, 100);
+  assert.equal(finishMatch(restored, true).assignments.unclaimed, 100);
+  const claimed = claimAssignmentRewards(restored);
+  assert.equal(claimed.assignments.unclaimed, 0);
+  assert.equal(claimed.economy.pearls - restored.economy.pearls, 100);
+  assert.equal(claimAssignmentRewards(claimed), claimed);
+  assert.equal(finishMatch(claimed, true).assignments.unclaimed, 0);
 });
 
 test('expedition rewards follow the saved route, retry and completion only once per attempt', () => {

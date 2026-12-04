@@ -4,6 +4,7 @@ import {
   Settings2, ShipWheel, Swords, Telescope, Users,
 } from 'lucide-react';
 import { findMission, missionAvailable } from '../game/campaign.ts';
+import { assignmentsView } from '../game/assignments.ts';
 import { CHALLENGES, findChallenge } from '../game/challenges.ts';
 import type { Match } from '../game/classic.ts';
 import { COLLECTION_EVENTS, TURN_RULE_TEXT, findCollectionEvent } from '../game/collection-events.ts';
@@ -15,6 +16,7 @@ import { playBottleReveal, primeAudio, startCoastAmbience } from '../render/soun
 import { useProfile } from '../profile.ts';
 import { roomCode, validRoomCode } from '../online/protocol.ts';
 import { Battle } from './Battle.tsx';
+import { Assignments } from './Assignments.tsx';
 import { BottleWorkshop } from './BottleWorkshop.tsx';
 import { Campaign } from './Campaign.tsx';
 import { CaptainLog } from './CaptainLog.tsx';
@@ -63,6 +65,7 @@ function currentRoute() {
   if (hash === 'challenges') {
     return { page: 'challenges' as const, challenge: section && !id ? findChallenge(section) : undefined };
   }
+  if (hash === 'assignments') return { page: 'assignments' as const };
   if (hash === 'events') {
     return {
       page: 'events' as const,
@@ -145,11 +148,13 @@ export function App() {
   const network = page === 'friends' || page === 'online' ? page : undefined;
   const isShowcase = page === 'showcase' || page === 'crew-profile';
   const activeNav = isExpanded || network || page === 'captain' || page === 'crew' || isShowcase ? 'battle'
-    : page === 'bottles' ? 'collection' : page === 'expeditions' || page === 'events' || page === 'challenges' ? 'campaign' : page;
+    : page === 'bottles' ? 'collection'
+    : page === 'expeditions' || page === 'events' || page === 'challenges' || page === 'assignments' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
     : page === 'expeditions' ? route.expedition && route.leg ? [`expeditions/${route.expedition.id}`, 'Экспедиции'] : ['campaign', 'Кампания']
     : page === 'events' ? route.event ? [`events/featured/${route.event.id}`, 'События'] : ['campaign', 'Кампания']
     : page === 'challenges' ? route.challenge ? ['challenges', 'Испытания'] : ['campaign', 'Кампания']
+    : page === 'assignments' ? ['campaign', 'Кампания']
     : page === 'bottles' ? ['collection', 'Коллекция']
     : isShowcase ? ['crew', 'Друзья']
     : page === 'captain' || page === 'crew' ? ['online', 'Сетевой бой'] : ['workshop', 'Мастерская'];
@@ -181,6 +186,7 @@ export function App() {
       {page === 'challenges' && (route.challenge
         ? <Battle key={route.challenge.id} expanded={false} challenge={route.challenge} />
         : <Challenges progress={challengeProgress} onStart={(id) => { location.hash = `challenges/${id}`; }} />)}
+      {page === 'assignments' && <AssignmentsPage />}
       {page === 'events' && (route.event
         ? <Battle key={route.event.id} expanded={false} collectionEvent={route.event}
           onCollection={() => { if (route.event) inspect(route.event.reward); }} />
@@ -207,6 +213,37 @@ export function App() {
       turnRule={describedEvent?.turnRule ?? route.leg?.turnRule}
       network={page === 'captain' || page === 'crew' || isShowcase ? 'online' : network} onClose={() => setRules(false)} />}
   </div>;
+}
+
+function AssignmentsPage() {
+  const progress = useProfile((store) => store.profile.assignments);
+  const claimAssignments = useProfile((store) => store.claimAssignments);
+  const [now, setNow] = useState(() => new Date());
+  const [busy, setBusy] = useState(false);
+  const [claimed, setClaimed] = useState(0);
+
+  useEffect(() => {
+    const update = () => setNow(new Date());
+    const timer = window.setInterval(update, 30_000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+
+  async function claim() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      setClaimed(await claimAssignments());
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Assignments entries={assignmentsView(progress, now)} unclaimed={progress.unclaimed}
+    claimed={claimed} busy={busy} onClaim={() => { void claim(); }} />;
 }
 
 function Expeditions({ selection }: { selection?: ExpeditionId }) {
