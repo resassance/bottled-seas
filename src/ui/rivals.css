@@ -1,0 +1,132 @@
+.rivals {
+  display: grid;
+  min-width: 0;
+  gap: 11px;
+}
+
+.rivals-heading h1 {
+  color: #245a53;
+  font-size: clamp(28px, 7.4vw, 42px);
+  line-height: 1.08;
+}
+
+.rivals-heading p {
+  margin-top: 5px;
+  color: #425c54;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.rivals-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rivals-picker .button { min-height: 44px; min-width: 0; }
+.rivals-picker .button[aria-pressed='true'] {
+  border-color: #6e9887;
+  color: #20544d;
+  background: #dcebd4;
+}
+
+.rival-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #baa57b;
+  border-radius: 6px;
+  background: linear-gradient(150deg, #fff9e8, #f3e9ce);
+  box-shadow: inset 0 1px #fffdf5, 0 5px 12px #446b5638;
+}
+
+.rival-harbor {
+  overflow: hidden;
+  aspect-ratio: 620 / 232;
+  border-bottom: 1px solid #82a69a;
+  background: #729b9d;
+}
+
+.rival-card[data-rival='triple-salvo'] .rival-harbor { background: #cc9a63; }
+.rival-harbor canvas { display: block; width: 100%; height: 100%; }
+.rival-details { display: grid; gap: 8px; padding: 12px; }
+
+.rival-details h2 {
+  color: #284e49;
+  font-size: clamp(24px, 6.2vw, 35px);
+  line-height: 1.1;
+}
+
+.rival-location {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+  color: #4a6860;
+  font-size: 12px;
+}
+
+.rival-captain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  color: #6c563e;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rival-description { margin-top: 5px; color: #405a50; font-size: 13px; line-height: 1.38; }
+
+.rival-captain span {
+  padding: 1px 4px;
+  border: 1px solid #b4c4ad;
+  border-radius: 3px;
+  color: #2c6054;
+  background: #e1ebd9;
+  font-size: 11px;
+}
+
+.rival-tactics {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 3px;
+  color: #31594d;
+  background: #e8efdc;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.rival-tactics svg, .rival-location svg, .rival-reward svg, .rival-start svg { flex-shrink: 0; }
+.rival-fleet h3 { color: #365b51; font-size: 16px; }
+
+.rival-fleet ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 4px 0 0;
+  list-style: none;
+}
+
+.rival-fleet li {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 5px;
+  border-bottom: 1px solid #d4cbaa;
+  color: #385e56;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.rival-fleet small { font-size: 11px; color: #62513b; font-weight: 500; }
+.rival-equipment { color: #6b563e; font-size: 12px; margin-top: 4px; }
+.rival-reward { display: flex; align-items: center; gap: 4px; color: #684f31; font-size: 12px; }
+.rival-start { min-height: 44px; justify-content: space-between; }
+
+@media (max-width: 360px) {
+  .rival-fleet li { grid-template-columns: 17px minmax(0, 1fr); gap: 2px 5px; }
+  .rival-fleet small { grid-column: 2; }
+}

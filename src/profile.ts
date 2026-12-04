@@ -7,9 +7,10 @@ import { beginExpedition } from './game/expeditions.ts';
 import type { ExpeditionId, ExpeditionTicket } from './game/expeditions.ts';
 import { validateLoadout } from './game/loadout.ts';
 import type { FleetLoadout } from './game/loadout.ts';
+import type { RivalId } from './game/rivals.ts';
 import {
   claimAssignmentRewards, claimCampaignReward, decodeProfile, finishCampaignMatch, finishChallenge, finishCollectionEvent, finishExpeditionMatch,
-  finishMatch, markCampaignSeen, openProfileBottle,
+  finishMatch, finishRivalMatch, markCampaignSeen, openProfileBottle,
 } from './profile-data.ts';
 import type { Profile, Settings } from './profile-data.ts';
 import { isExhibitBiome } from './render/biomes.ts';
@@ -55,6 +56,7 @@ type Store = {
   setBiome: (id: ExhibitBiome) => Promise<void>;
   setLoadout: (loadout: FleetLoadout) => Promise<void>;
   recordMatch: (won: boolean) => Promise<BattleReward>;
+  recordRivalMatch: (id: RivalId, won: boolean) => Promise<BattleReward>;
   claimAssignments: () => Promise<number>;
   recordCampaignMatch: (id: MissionId, won: boolean) => Promise<BattleReward>;
   recordCollectionEvent: (id: CollectionEventId, won: boolean) => Promise<BattleReward>;
@@ -126,6 +128,7 @@ export const useProfile = create<Store>()((set, get) => {
       return profile;
     }),
     recordMatch: (won) => award((profile) => finishMatch(profile, won)),
+    recordRivalMatch: (id, won) => award((profile) => finishRivalMatch(profile, id, won)),
     claimAssignments: () => transact((profile) => {
       const next = claimAssignmentRewards(profile);
       return { next, result: next.economy.pearls - profile.economy.pearls };

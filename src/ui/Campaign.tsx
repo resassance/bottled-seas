@@ -294,6 +294,7 @@ export function Campaign({ progress, unlocked, showReward, onSeen, onStart, onCl
         <a className="button ghost" href="#events"><Sparkles size={17} aria-hidden="true" /> Коллекционные события <ArrowRight size={16} aria-hidden="true" /></a>
         <a className="button ghost" href="#challenges"><Crosshair size={17} aria-hidden="true" /> Испытания <ArrowRight size={16} aria-hidden="true" /></a>
         <a className="button ghost" href="#assignments"><ClipboardList size={17} aria-hidden="true" /> Поручения <ArrowRight size={16} aria-hidden="true" /></a>
+        <a className="button ghost" href="#rivals"><Flag size={17} aria-hidden="true" /> Дуэли капитанов <ArrowRight size={16} aria-hidden="true" /></a>
       </div>
     </>}
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimAssignmentRewards, claimCampaignReward, decodeProfile, finishCampaignMatch, finishChallenge, finishCollectionEvent, finishExpeditionMatch, finishMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
+import { claimAssignmentRewards, claimCampaignReward, decodeProfile, finishCampaignMatch, finishChallenge, finishCollectionEvent, finishExpeditionMatch, finishMatch, finishRivalMatch, markCampaignSeen, openProfileBottle } from './profile-data.ts';
 import { beginExpedition, type ExpeditionTicket } from './game/expeditions.ts';
 
 test('a damaged or unsupported save recovers a playable starter profile', () => {
@@ -245,4 +245,22 @@ test('the regatta prize is earned once and reload restores both event rewards', 
   const repeated = finishCollectionEvent(restored, 'white-sails', true);
   assert.equal(repeated.unlocked.filter((ship) => ship === 'free-breeze').length, 1);
   assert.equal(repeated.economy.pearls - restored.economy.pearls, 50);
+});
+
+test('captain duels track first victories separately without duplicating bonuses', () => {
+  const initial = decodeProfile(null);
+  assert.deepEqual(initial.rivals, []);
+  const loss = finishRivalMatch(initial, 'blue-fog', false);
+  assert.equal(loss.economy.pearls, 20);
+  assert.deepEqual(loss.rivals, []);
+  const won = finishRivalMatch(loss, 'blue-fog', true);
+  assert.deepEqual(won.rivals, ['blue-fog']);
+  assert.equal(won.economy.pearls, 170);
+  const restored = decodeProfile(JSON.stringify({ ...won, rivals: [...won.rivals, 'missing', 'blue-fog'] }));
+  const replay = finishRivalMatch(restored, 'blue-fog', true);
+  assert.equal(replay.economy.pearls, 220);
+  assert.deepEqual(replay.rivals, ['blue-fog']);
+  const remy = finishRivalMatch(replay, 'triple-salvo', true);
+  assert.equal(remy.economy.pearls, 370);
+  assert.deepEqual(remy.rivals, ['blue-fog', 'triple-salvo']);
 });

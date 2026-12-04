@@ -9,6 +9,7 @@ import { CHALLENGES, findChallenge } from '../game/challenges.ts';
 import type { Match } from '../game/classic.ts';
 import { COLLECTION_EVENTS, TURN_RULE_TEXT, findCollectionEvent } from '../game/collection-events.ts';
 import { findExpedition } from '../game/expeditions.ts';
+import { RIVALS, findRival } from '../game/rivals.ts';
 import type { Expedition, ExpeditionId, ExpeditionLeg } from '../game/expeditions.ts';
 import { SHIP_CATALOG } from '../render/catalog.ts';
 import type { ShipModel } from '../render/catalog.ts';
@@ -30,6 +31,7 @@ import { FleetSetup } from './FleetSetup.tsx';
 import { FriendsRoom } from './FriendsRoom.tsx';
 import { Settings } from './Settings.tsx';
 import { ShowcaseScreen } from './ShowcaseScreen.tsx';
+import { Rivals } from './Rivals.tsx';
 
 const NAV = [
   { id: 'workshop', label: 'Мастерская', icon: Compass },
@@ -66,6 +68,13 @@ function currentRoute() {
     return { page: 'challenges' as const, challenge: section && !id ? findChallenge(section) : undefined };
   }
   if (hash === 'assignments') return { page: 'assignments' as const };
+  if (hash === 'rivals') {
+    return {
+      page: 'rivals' as const,
+      rival: section && !id ? findRival(section) : undefined,
+      featuredRival: section === 'featured' && id && !extra ? findRival(id) : undefined,
+    };
+  }
   if (hash === 'events') {
     return {
       page: 'events' as const,
@@ -121,6 +130,7 @@ export function App() {
   const progress = useProfile((store) => store.profile.campaign);
   const completedEvents = useProfile((store) => store.profile.events);
   const challengeProgress = useProfile((store) => store.profile.challenges);
+  const completedRivals = useProfile((store) => store.profile.rivals);
   const unlocked = useProfile((store) => store.profile.unlocked);
   const markSeen = useProfile((store) => store.markCampaignSeen);
   const claimReward = useProfile((store) => store.claimCampaignReward);
@@ -141,6 +151,7 @@ export function App() {
 
   const { page } = route;
   const describedEvent = page === 'events' ? route.event ?? route.featuredEvent ?? COLLECTION_EVENTS[0] : undefined;
+  const describedRival = page === 'rivals' ? route.rival ?? route.featuredRival ?? RIVALS[0] : undefined;
   const mission = route.mission && missionAvailable(progress, route.mission.id) ? route.mission : undefined;
   const showReward = route.reward && progress.cleared.includes(route.reward) ? route.reward : undefined;
   const isWorkshop = page === 'workshop';
@@ -149,12 +160,13 @@ export function App() {
   const isShowcase = page === 'showcase' || page === 'crew-profile';
   const activeNav = isExpanded || network || page === 'captain' || page === 'crew' || isShowcase ? 'battle'
     : page === 'bottles' ? 'collection'
-    : page === 'expeditions' || page === 'events' || page === 'challenges' || page === 'assignments' ? 'campaign' : page;
+    : page === 'expeditions' || page === 'events' || page === 'challenges' || page === 'assignments' || page === 'rivals' ? 'campaign' : page;
   const [backPage, backLabel] = mission || showReward ? ['campaign', 'К карте']
     : page === 'expeditions' ? route.expedition && route.leg ? [`expeditions/${route.expedition.id}`, 'Экспедиции'] : ['campaign', 'Кампания']
     : page === 'events' ? route.event ? [`events/featured/${route.event.id}`, 'События'] : ['campaign', 'Кампания']
     : page === 'challenges' ? route.challenge ? ['challenges', 'Испытания'] : ['campaign', 'Кампания']
     : page === 'assignments' ? ['campaign', 'Кампания']
+    : page === 'rivals' ? route.rival ? [`rivals/featured/${route.rival.id}`, 'Капитаны'] : ['campaign', 'Кампания']
     : page === 'bottles' ? ['collection', 'Коллекция']
     : isShowcase ? ['crew', 'Друзья']
     : page === 'captain' || page === 'crew' ? ['online', 'Сетевой бой'] : ['workshop', 'Мастерская'];
@@ -187,6 +199,11 @@ export function App() {
         ? <Battle key={route.challenge.id} expanded={false} challenge={route.challenge} />
         : <Challenges progress={challengeProgress} onStart={(id) => { location.hash = `challenges/${id}`; }} />)}
       {page === 'assignments' && <AssignmentsPage />}
+      {page === 'rivals' && (route.rival
+        ? <Battle key={route.rival.id} expanded rival={route.rival} />
+        : <Rivals completed={completedRivals} selected={route.featuredRival?.id}
+          onSelect={(id) => { location.hash = `rivals/featured/${id}`; }}
+          onStart={(id) => { location.hash = `rivals/${id}`; }} />)}
       {page === 'events' && (route.event
         ? <Battle key={route.event.id} expanded={false} collectionEvent={route.event}
           onCollection={() => { if (route.event) inspect(route.event.reward); }} />
@@ -208,8 +225,8 @@ export function App() {
       </a>)}
     </nav>}
 
-    {rules && <Rules expanded={isExpanded}
-      scenario={mission ?? route.leg ?? describedEvent ?? (page === 'challenges' ? route.challenge ?? CHALLENGES[0] : undefined)}
+    {rules && <Rules expanded={isExpanded || Boolean(describedRival)}
+      scenario={mission ?? route.leg ?? describedEvent ?? describedRival ?? (page === 'challenges' ? route.challenge ?? CHALLENGES[0] : undefined)}
       turnRule={describedEvent?.turnRule ?? route.leg?.turnRule}
       network={page === 'captain' || page === 'crew' || isShowcase ? 'online' : network} onClose={() => setRules(false)} />}
   </div>;
@@ -322,7 +339,8 @@ function Rules({ expanded, scenario, turnRule, network, onClose }: {
       </> : scenario ? <li>Расставьте флот на поле {scenario.size}×{scenario.size}. Оставьте между кораблями зазор, в том числе по диагонали.</li>
         : expanded ? <li>Выберите три корабля общей длиной от шести до восьми клеток. У соперника столько же палуб.</li>
         : <li>Расставьте 10 кораблей на поле 10×10. Между кораблями оставьте зазор, в том числе по диагонали.</li>}
-      {expanded && <li>Между кораблями оставьте зазор, в том числе по диагонали. Каждый корабль может применить способность один раз, пока он на плаву.</li>}
+      {expanded && <li>{!scenario && 'Между кораблями оставьте зазор, в том числе по диагонали. '}
+        Каждый корабль может применить способность один раз, пока он на плаву.</li>}
       <li>Выберите клетку в водах соперника. {turnRule ? TURN_RULE_TEXT[turnRule]
         : 'После попадания стреляйте снова. После промаха ходит соперник.'}</li>
       <li>{scenario?.shotLimit ? `Атакуйте флот соперника. Потопите все корабли, сделав не больше ${scenario.shotLimit} выстрелов.`

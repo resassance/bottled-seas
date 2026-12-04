@@ -11,6 +11,7 @@ import { findExpedition, normalizeExpeditions, settleExpedition } from './game/e
 import type { ExpeditionProgress, ExpeditionTicket } from './game/expeditions.ts';
 import { normalizeLoadout } from './game/loadout.ts';
 import type { FleetLoadout } from './game/loadout.ts';
+import { findRival, normalizeRivalProgress, type RivalId } from './game/rivals.ts';
 import { isExhibitBiome } from './render/biomes.ts';
 import type { ExhibitBiome } from './render/biomes.ts';
 import type { ShipModel } from './render/catalog.ts';
@@ -35,6 +36,7 @@ export type Profile = {
   challenges: ReturnType<typeof normalizeChallengeProgress>;
   events: CollectionEventId[];
   assignments: AssignmentProgress;
+  rivals: RivalId[];
 };
 
 const STARTER: ShipModel[] = ['rowboat', 'schooner', 'galleon'];
@@ -68,6 +70,7 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
     challenges: {},
     events: [],
     assignments: normalizeAssignments(undefined),
+    rivals: [],
   };
   try {
     const value = record(JSON.parse(raw ?? 'null'));
@@ -101,6 +104,7 @@ export function decodeProfile(raw: string | null, reduceMotion = false): Profile
       challenges: normalizeChallengeProgress(value.challenges),
       events,
       assignments: normalizeAssignments(value.assignments),
+      rivals: normalizeRivalProgress(value.rivals),
     };
   } catch {
     return base;
@@ -162,6 +166,14 @@ export function finishCollectionEvent(profile: Profile, id: CollectionEventId, w
     events: [...next.events, id],
     unlocked: next.unlocked.includes(event.reward) ? next.unlocked : [...next.unlocked, event.reward],
   };
+}
+
+export function finishRivalMatch(profile: Profile, id: RivalId, won: boolean): Profile {
+  const rival = findRival(id);
+  if (!rival) return profile;
+  const firstVictory = won && !profile.rivals.includes(id);
+  const next = finishLocalMatch(profile, won, firstVictory ? rival.bonus : 0);
+  return firstVictory ? { ...next, rivals: [...profile.rivals, id] } : next;
 }
 
 export function finishChallenge(profile: Profile, id: ChallengeId, shots: number): Profile {
