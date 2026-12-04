@@ -79,7 +79,9 @@ export function ExhibitView({ model, bottled, workshop = false, biome: exhibitBi
       const after = Math.hypot(event.clientX - other.x, event.clientY - other.y);
       stage.current?.zoom((before - after) * 4);
     } else {
-      stage.current?.orbit(event.clientX - start.x, event.clientY - start.y);
+      const dx = event.clientX - start.x;
+      const dy = !workshop && event.pointerType === 'touch' ? 0 : event.clientY - start.y;
+      if (dx || dy) stage.current?.orbit(dx, dy);
     }
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
   }

@@ -269,7 +269,8 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 
 .exhibit { isolation: isolate; }
 .exhibit-input, .exhibit canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.exhibit-input { cursor: grab; touch-action: none; }
+.exhibit-input { cursor: grab; touch-action: pan-y; }
+.workshop-exhibit .exhibit-input { touch-action: none; }
 .exhibit-input:active { cursor: grabbing; }
 .exhibit-input:focus-visible { outline-offset: -4px; }
 .exhibit canvas { pointer-events: none; }
