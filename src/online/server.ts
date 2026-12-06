@@ -1,11 +1,11 @@
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { captainDatabasePath, createRoomHandler } from './http.ts';
 
 const directory = fileURLToPath(new URL('../../dist/', import.meta.url));
-const index = await readFile(resolve(directory, 'index.html')).catch(() => {
+await access(resolve(directory, 'index.html')).catch(() => {
   console.error('Сначала выполните npm run build.');
   process.exit(1);
 });
@@ -44,7 +44,7 @@ const server = createServer((request, response) => {
       response.writeHead(404).end();
       return;
     }
-    const content = path === resolve(directory, 'index.html') ? index : await readFile(path).catch(() => null);
+    const content = await readFile(path).catch(() => null);
     if (!content) {
       response.writeHead(404).end();
       return;
