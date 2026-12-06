@@ -147,6 +147,20 @@ test('completing the reef route after reload pays its bonus once and keeps older
   assert.deepEqual(profile.expeditions, { serial: 2, completed: { shoals: 1, reef: 1 } });
 });
 
+test('completing the amber route preserves both older routes and pays the final award only once', () => {
+  const old = decodeProfile(JSON.stringify({ version: 1, expeditions: { serial: 2, completed: { shoals: 1, reef: 1 } } }));
+  let profile = { ...old, expeditions: beginExpedition(old.expeditions, 'amber') };
+  for (const leg of [0, 1, 2]) {
+    profile = decodeProfile(JSON.stringify(profile));
+    const ticket = profile.expeditions.active;
+    assert.deepEqual(ticket, { id: 'amber', run: 3, leg, attempt: 1 });
+    profile = finishExpeditionMatch(profile, ticket!, true);
+    assert.equal(finishExpeditionMatch(profile, ticket!, true), profile);
+    assert.equal(profile.economy.pearls, leg === 2 ? 300 : (leg + 1) * 50);
+  }
+  assert.deepEqual(profile.expeditions, { serial: 3, completed: { shoals: 1, reef: 1, amber: 1 } });
+});
+
 test('challenge best scores survive reload and only the first clear pays pearls', () => {
   const old = decodeProfile(JSON.stringify({ version: 1, wins: 2, matches: 3, challenges: { unknown: 4, 'nine-shots': 3 } }));
   assert.deepEqual(old.challenges, {});

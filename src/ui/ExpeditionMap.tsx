@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Anchor, ArrowRight, Check, Compass, Flag, LockKeyhole, Shell } from 'lucide-react';
+import { TURN_RULE_TEXT } from '../game/collection-events.ts';
 import { EXPEDITIONS } from '../game/expeditions.ts';
 import type { Expedition, ExpeditionId, ExpeditionProgress } from '../game/expeditions.ts';
 import './expedition-map.css';
@@ -13,6 +14,7 @@ const chartHeight = 292;
 const chartStops: Record<ExpeditionId, readonly Point[]> = {
   shoals: [[181, 224], [467, 184]],
   reef: [[133, 225], [321, 196], [495, 169]],
+  amber: [[141, 226], [310, 190], [493, 170]],
 };
 
 function polygon(context: CanvasRenderingContext2D, fill: string, points: readonly Point[]) {
@@ -203,10 +205,117 @@ function paintReefChart(canvas: HTMLCanvasElement) {
   context.setLineDash([]);
 }
 
+function paintPalm(context: CanvasRenderingContext2D, x: number, ground: number, scale: number) {
+  context.save();
+  context.translate(x, ground);
+  context.scale(scale, scale);
+  const bark = ['#a26c44', '#754f3d', '#c68a52'] as const;
+  const frond = ['#648f55', '#386b4f', '#a5ba66'] as const;
+  block(context, 0, 0, 8, 7, 16, bark);
+  block(context, 2, -16, 8, 7, 16, bark);
+  block(context, 5, -32, 8, 7, 18, bark);
+  block(context, -14, -47, 43, 9, 8, frond);
+  block(context, -20, -40, 17, 8, 9, frond);
+  block(context, 24, -41, 15, 8, 9, frond);
+  block(context, -4, -54, 26, 10, 7, frond);
+  block(context, 7, -61, 12, 8, 6, frond);
+  context.restore();
+}
+
+function paintAmberChart(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const sky = context.createLinearGradient(0, 0, 0, 106);
+  sky.addColorStop(0, '#81b9c6');
+  sky.addColorStop(0.64, '#d5daca');
+  sky.addColorStop(1, '#ffe2b2');
+  context.fillStyle = sky;
+  context.fillRect(0, 0, chartWidth, 106);
+  context.fillStyle = '#fff3c9';
+  context.fillRect(152, 30, 28, 28);
+  context.fillStyle = '#fff3dcbe';
+  context.fillRect(38, 51, 61, 6);
+  context.fillRect(52, 44, 28, 7);
+  context.fillRect(281, 33, 77, 6);
+  context.fillRect(299, 26, 31, 8);
+  context.fillRect(507, 65, 69, 5);
+  context.fillRect(527, 58, 33, 7);
+
+  const sea = context.createLinearGradient(0, 106, 0, chartHeight);
+  sea.addColorStop(0, '#55949c');
+  sea.addColorStop(0.55, '#3e9c9a');
+  sea.addColorStop(1, '#81c9ac');
+  context.fillStyle = sea;
+  context.fillRect(0, 106, chartWidth, chartHeight - 106);
+  polygon(context, '#7daaa0', [[0, 106], [0, 89], [31, 89], [31, 94], [74, 94], [74, 101], [102, 101], [117, 106]]);
+  polygon(context, '#86aea1', [[381, 106], [411, 99], [440, 99], [452, 91], [506, 91], [523, 99], [558, 106]]);
+  polygon(context, '#8bc4ad', [[0, 176], [78, 173], [132, 183], [156, 203], [211, 220], [247, 254], [221, 292], [0, 292]]);
+  polygon(context, '#a4c7a3', [[422, 155], [471, 128], [545, 118], [620, 128], [620, 229], [554, 218], [486, 200], [434, 186]]);
+  for (let index = 0; index < 44; index++) {
+    const x = (index * 89 + 11) % chartWidth;
+    const y = 111 + (index * 43) % 175;
+    context.fillStyle = x > 124 && x < 221 ? '#ffe0a596' : '#d7efd27a';
+    context.fillRect(x, y, 11 + (index % 7) * 6, y > 194 ? 2 : 1);
+  }
+
+  const sand = ['#c99a69', '#a97958', '#f7d99d'] as const;
+  const stone = ['#b88b66', '#796c59', '#dfb583'] as const;
+  const grass = ['#86a36c', '#627e5b', '#b5bf83'] as const;
+  const wood = ['#a17151', '#775a48', '#d8ac76'] as const;
+  polygon(context, '#ecd09a', [[0, 184], [55, 177], [112, 184], [143, 204], [153, 228], [193, 248], [204, 269], [163, 292], [0, 292]]);
+  polygon(context, '#aec18b', [[0, 190], [47, 181], [97, 189], [114, 207], [104, 222], [58, 231], [0, 224]]);
+  block(context, 5, 251, 72, 23, 11, sand);
+  block(context, 19, 240, 40, 17, 9, grass);
+  block(context, 92, 231, 60, 12, 7, wood);
+  block(context, 117, 229, 8, 5, 12, wood);
+  paintPalm(context, 43, 224, 1.2);
+  paintPalm(context, 70, 218, 0.8);
+
+  block(context, 234, 188, 43, 18, 13, stone);
+  block(context, 244, 175, 24, 14, 18, stone);
+  block(context, 249, 157, 17, 10, 10, grass);
+  block(context, 348, 181, 35, 18, 11, stone);
+  block(context, 354, 170, 26, 13, 16, stone);
+  block(context, 363, 154, 12, 9, 12, grass);
+
+  polygon(context, '#f6d9a0', [[447, 157], [485, 136], [541, 123], [586, 126], [620, 137], [620, 206], [581, 207], [540, 187], [483, 183]]);
+  block(context, 543, 171, 60, 22, 14, sand);
+  block(context, 560, 159, 41, 16, 11, grass);
+  block(context, 481, 174, 47, 12, 6, wood);
+  const roof = ['#bb6755', '#8b554a', '#e29366'] as const;
+  block(context, 492, 157, 52, 23, 20, ['#e3b680', '#a97e5e', '#f9dc9c']);
+  block(context, 488, 138, 58, 23, 6, roof);
+  block(context, 498, 132, 42, 19, 7, roof);
+  block(context, 539, 133, 18, 11, 29, sand);
+  block(context, 537, 105, 23, 12, 6, roof);
+  context.fillStyle = '#486560';
+  context.fillRect(505, 142, 9, 12);
+  context.fillRect(524, 143, 7, 7);
+  context.fillStyle = '#fff0a4';
+  context.fillRect(545, 114, 7, 8);
+  paintPalm(context, 585, 150, 0.83);
+
+  context.beginPath();
+  context.moveTo(...chartStops.amber[0]);
+  context.bezierCurveTo(205, 255, 264, 220, ...chartStops.amber[1]);
+  context.bezierCurveTo(373, 206, 430, 205, ...chartStops.amber[2]);
+  context.lineWidth = 3;
+  context.strokeStyle = '#fff2c4';
+  context.setLineDash([5, 7]);
+  context.stroke();
+  context.setLineDash([]);
+}
+
+const chartPainters: Record<ExpeditionId, (canvas: HTMLCanvasElement) => void> = {
+  shoals: paintShoalsChart,
+  reef: paintReefChart,
+  amber: paintAmberChart,
+};
+
 function RouteChart({ route, states }: { route: ExpeditionId; states: LegState[] }) {
   const chart = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (chart.current) (route === 'reef' ? paintReefChart : paintShoalsChart)(chart.current);
+    if (chart.current) chartPainters[route](chart.current);
   }, [route]);
 
   return <div className="expedition-chart" aria-hidden="true">
@@ -262,7 +371,7 @@ function Route({ expedition, progress, onDepart, pending }: {
             <h3>{legTitle}</h3>
             <p className="expedition-leg-rule">{size}×{size} · {difficulty === 'relaxed' ? 'Спокойный бой' : 'Тактический бой'}</p>
             <p className="expedition-leg-rule">{first === 'player' ? 'Вы ходите первым.' : 'Соперник ходит первым.'}</p>
-            {turnRule === 'alternate' && <p className="expedition-leg-rule">Ход переходит после каждого выстрела.</p>}
+            {turnRule && <p className="expedition-leg-rule">{TURN_RULE_TEXT[turnRule]}</p>}
           </div>
           <span className="expedition-leg-state">{label}</span>
         </li>;

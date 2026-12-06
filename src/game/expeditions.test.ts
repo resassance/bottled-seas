@@ -55,6 +55,30 @@ test('the reef route has three legal boards and only the channel alternates ever
   }
 });
 
+test('the amber route has three legal boards and passes the turn after a non-final sink in the strait', () => {
+  const route = findExpedition('amber');
+  assert.ok(route);
+  assert.equal(route.bonus, 150);
+  assert.deepEqual(route.legs.map(({ id, size, first, turnRule }) => ({ id, size, first, turnRule })), [
+    { id: 'palm-pier', size: 6, first: 'player', turnRule: undefined },
+    { id: 'amber-strait', size: 7, first: 'player', turnRule: 'after-sink' },
+    { id: 'island-post', size: 8, first: 'enemy', turnRule: undefined },
+  ]);
+  const setups = route.legs.map(leg => startExpeditionBattle(leg, randomFleetFor(leg.fleet, () => .5, leg.size)));
+  assert.deepEqual(setups.map(({ size, turn }) => [size, turn]), [[6, 'player'], [7, 'player'], [8, 'enemy']]);
+  let strait = setups[1]!;
+  const [bow, midship, stern] = shipCells(strait.enemy.ships[0]!);
+  strait = fire(strait, 'player', bow!);
+  assert.equal(strait.turn, 'player');
+  assert.equal(strait.enemy.shots.at(-1)?.result, 'hit');
+  strait = fire(strait, 'player', midship!);
+  assert.equal(strait.turn, 'player');
+  strait = fire(strait, 'player', stern!);
+  assert.equal(strait.turn, 'enemy');
+  assert.equal(strait.enemy.shots.at(-1)?.result, 'sunk');
+  assert.equal(strait.winner, null);
+});
+
 test('saved history accounts for completions across routes and reserves the current voyage', () => {
   assert.deepEqual(normalizeExpeditions({ serial: 3, completed: { shoals: 2, reef: 1 } }).completed, { shoals: 2, reef: 1 });
   assert.deepEqual(normalizeExpeditions({ serial: 3, active: { id: 'reef', run: 3, leg: 2, attempt: 1 },

@@ -1,7 +1,8 @@
 import { createFleetMatch, type Difficulty, type Match, type Ship, type Side } from './classic.ts'
 
-export type ExpeditionId = 'shoals' | 'reef'
+export type ExpeditionId = 'shoals' | 'reef' | 'amber'
 export type ExpeditionLegId = 'sandbar' | 'last-light' | 'coral-gate' | 'tidal-step' | 'lagoon-watch'
+  | 'palm-pier' | 'amber-strait' | 'island-post'
 
 export type ExpeditionLeg = {
   id: ExpeditionLegId
@@ -127,6 +128,66 @@ export const EXPEDITIONS: Expedition[] = [
           { id: 1, length: 3, start: { row: 3, col: 6 }, orientation: 'vertical' },
           { id: 2, length: 2, start: { row: 4, col: 2 }, orientation: 'vertical' },
           { id: 3, length: 1, start: { row: 7, col: 4 }, orientation: 'horizontal' },
+        ],
+        difficulty: 'tactical',
+        first: 'enemy',
+      },
+    ],
+  },
+  {
+    id: 'amber',
+    title: 'Янтарные острова',
+    description: 'Заберите письма с пальмового причала и доставьте их на островную почту до вечернего прилива.',
+    bonus: 150,
+    legs: [
+      {
+        id: 'palm-pier',
+        title: 'Пристань под пальмами',
+        location: 'Пальмовый остров',
+        description: 'Лоцман Мира предложит разминку в бухте, а после дуэли передаст сумку с письмами.',
+        opponent: 'Лоцман Мира',
+        size: 6,
+        fleet: [3, 1, 1, 1],
+        enemy: [
+          { id: 0, length: 3, start: { row: 1, col: 1 }, orientation: 'horizontal' },
+          { id: 1, length: 1, start: { row: 3, col: 4 }, orientation: 'horizontal' },
+          { id: 2, length: 1, start: { row: 5, col: 1 }, orientation: 'horizontal' },
+          { id: 3, length: 1, start: { row: 0, col: 5 }, orientation: 'horizontal' },
+        ],
+        difficulty: 'relaxed',
+        first: 'player',
+      },
+      {
+        id: 'amber-strait',
+        title: 'Янтарный пролив',
+        location: 'Две скалы',
+        description: 'У скал течение идёт вдоль берега. После дуэли штурман Ян покажет проход к почтовому маяку.',
+        opponent: 'Штурман Ян',
+        size: 7,
+        fleet: [3, 2, 2, 1],
+        enemy: [
+          { id: 0, length: 3, start: { row: 1, col: 1 }, orientation: 'vertical' },
+          { id: 1, length: 2, start: { row: 1, col: 4 }, orientation: 'horizontal' },
+          { id: 2, length: 2, start: { row: 5, col: 2 }, orientation: 'horizontal' },
+          { id: 3, length: 1, start: { row: 5, col: 5 }, orientation: 'horizontal' },
+        ],
+        difficulty: 'relaxed',
+        first: 'player',
+        turnRule: 'after-sink',
+      },
+      {
+        id: 'island-post',
+        title: 'Островная почта',
+        location: 'Почтовый маяк',
+        description: 'У маяка вас встречает капитан Рута. Она стреляет первой, а после дуэли забирает почту.',
+        opponent: 'Капитан Рута',
+        size: 8,
+        fleet: [4, 2, 2, 2],
+        enemy: [
+          { id: 0, length: 4, start: { row: 1, col: 1 }, orientation: 'horizontal' },
+          { id: 1, length: 2, start: { row: 3, col: 6 }, orientation: 'vertical' },
+          { id: 2, length: 2, start: { row: 5, col: 1 }, orientation: 'horizontal' },
+          { id: 3, length: 2, start: { row: 7, col: 5 }, orientation: 'horizontal' },
         ],
         difficulty: 'tactical',
         first: 'enemy',
