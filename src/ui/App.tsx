@@ -15,6 +15,7 @@ import { SHIP_CATALOG } from '../render/catalog.ts';
 import type { ShipModel } from '../render/catalog.ts';
 import { playBottleReveal, primeAudio, startCoastAmbience } from '../render/sound.ts';
 import { useProfile } from '../profile.ts';
+import { androidApp } from '../platform.ts';
 import { roomCode, validRoomCode } from '../online/protocol.ts';
 import { Battle } from './Battle.tsx';
 import { Assignments } from './Assignments.tsx';
@@ -43,6 +44,7 @@ const NAV = [
 
 function currentRoute() {
   const [hash, section, id, extra] = location.hash.slice(1).split('/');
+  if (androidApp && ['friends', 'online', 'captain', 'crew'].includes(hash)) return { page: 'workshop' as const };
   if (hash === 'crew' && section === 'showcase' && !id) return { page: 'showcase' as const };
   if (hash === 'crew' && section === 'profile' && id && !extra && /^[A-F0-9]{12}$/i.test(id)) {
     return { page: 'crew-profile' as const, captainCode: id.toUpperCase() };
@@ -112,9 +114,9 @@ function Workshop({ inspect, openRules }: { inspect: (id: ShipModel) => void; op
       <a href="#battle" className="button primary sail-button">
         <Swords size={21} aria-hidden="true" /> Выйти в море <ArrowRight className="sail-arrow" size={18} aria-hidden="true" />
       </a>
-      <div className="workshop-secondary">
+      <div className="workshop-secondary" data-local={androidApp || undefined}>
         <a href="#campaign" className="button workshop-link"><Map size={18} aria-hidden="true" /> Кампания</a>
-        <a href="#friends" className="button workshop-link"><Users size={18} aria-hidden="true" /> С другом</a>
+        {!androidApp && <a href="#friends" className="button workshop-link"><Users size={18} aria-hidden="true" /> С другом</a>}
         <a href="#collection" className="button workshop-link"><LibraryBig size={18} aria-hidden="true" /> Коллекция</a>
       </div>
     </nav>

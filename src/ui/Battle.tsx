@@ -24,6 +24,7 @@ import { ABILITIES, DEFAULT_LOADOUT, EQUIPMENT_INFO, chooseOpponentLoadout, flee
 import { startRivalBattle, type Rival } from '../game/rivals.ts';
 import type { RoomCommand, RoomView } from '../online/protocol.ts';
 import { useProfile } from '../profile.ts';
+import { androidApp } from '../platform.ts';
 import type { BattleReward } from '../profile.ts';
 import { SHIP_CATALOG } from '../render/catalog.ts';
 import { playShot } from '../render/sound.ts';
@@ -579,10 +580,10 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
         <p>{challenge.hint}</p>
       </div>}
 
-      {!online && !scenario && !match && <nav className="battle-modes" aria-label="Режим морского боя">
+      {!online && !scenario && !match && <nav className="battle-modes" data-local={androidApp || undefined} aria-label="Режим морского боя">
         <a href="#battle" aria-current={expanded ? undefined : 'page'}>Классика</a>
         <a href="#expanded" aria-current={expanded ? 'page' : undefined}>Расширенный</a>
-        <a href="#online">Сетевой бой</a>
+        {!androidApp && <a href="#online">Сетевой бой</a>}
       </nav>}
       {expanded && !match && <div className="battle-refit">
         <span><strong>{totalDecks} палуб</strong><small>{rival ? 'Флот для дуэли' : EQUIPMENT_INFO[loadout.equipment].name}</small></span>

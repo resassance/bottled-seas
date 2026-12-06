@@ -11,6 +11,7 @@
     "test": "node --test --test-isolation=none",
     "lint": "oxlint src",
     "build": "tsc --noEmit && vite build",
+    "build:android": "bash android/build.sh",
     "preview": "vite preview",
     "start": "node src/online/server.ts"
   },

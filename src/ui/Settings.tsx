@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Activity, AudioLines, Download, Monitor, Sparkles, Waves } from 'lucide-react';
 import { useProfile } from '../profile.ts';
+import { androidApp } from '../platform.ts';
 import type { Quality } from '../profile-data.ts';
 
 const QUALITY_LABELS: { value: Quality; name: string }[] = [
@@ -20,8 +21,9 @@ function SettingRow({ icon, title, detail, children }: {icon: ReactNode; title: 
 export function Settings() {
   const settings = useProfile((store) => store.profile.settings);
   const setSettings = useProfile((store) => store.setSettings);
-  const [offlineReady, setOfflineReady] = useState(() => Boolean(navigator.serviceWorker?.controller));
+  const [offlineReady, setOfflineReady] = useState(() => androidApp || Boolean(navigator.serviceWorker?.controller));
   useEffect(() => {
+    if (androidApp) return;
     const workers = navigator.serviceWorker;
     if (!workers) return;
     const refresh = () => setOfflineReady(Boolean(workers.controller));
@@ -60,7 +62,9 @@ export function Settings() {
     <section className="settings-panel panel" aria-labelledby="offline-title">
       <h2 id="offline-title">Офлайн-игра</h2>
       <SettingRow icon={<Download size={20} aria-hidden="true" />} title="Копия на этом устройстве"
-        detail={offlineReady ? 'Одиночные режимы, коллекция и бутылки доступны без сети.' : 'Копия сохраняется при первом открытии собранной игры по HTTPS или на localhost.'}>
+        detail={androidApp ? 'Одиночные режимы и коллекция встроены в приложение.'
+          : offlineReady ? 'Одиночные режимы, коллекция и бутылки доступны без сети.'
+            : 'Копия сохраняется при первом открытии собранной игры по HTTPS или на localhost.'}>
         <span role="status" className="offline-state">{offlineReady ? 'Готова' : 'Недоступна'}</span>
       </SettingRow>
     </section>

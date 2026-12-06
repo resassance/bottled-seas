@@ -21,7 +21,7 @@ export default defineConfig({
     },
   }, {
     name: 'bottled-seas-offline',
-    apply: 'build',
+    apply: (_, { command, mode }) => command === 'build' && mode !== 'android',
     async writeBundle(output, bundle) {
       if (!output.dir) return;
       const directory = output.dir;
