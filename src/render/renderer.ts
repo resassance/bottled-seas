@@ -37,6 +37,7 @@ export class Surface {
   private readonly drawingSize = new Vector2();
   private readonly resizeObserver: ResizeObserver;
   private readonly intersection: IntersectionObserver;
+  private visibilityTarget: HTMLElement | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -54,11 +55,14 @@ export class Surface {
     this.renderer.info.autoReset = false;
     this.resizeObserver = new ResizeObserver(this.resize);
     this.resizeObserver.observe(canvas);
-    this.intersection = new IntersectionObserver(([entry]) => {
-      this.visible = entry.isIntersecting;
+    // A positive threshold distinguishes edge contact from a visible sliver.
+    this.intersection = new IntersectionObserver((entries) => {
+      const entry = entries.at(-1);
+      if (!entry || entry.target !== this.visibilityTarget) return;
+      this.visible = entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0;
       this.schedule();
-    });
-    this.intersection.observe(canvas);
+    }, { threshold: 1e-6 });
+    this.observeVisibility(canvas);
     document.addEventListener('visibilitychange', this.schedule);
     canvas.addEventListener('webglcontextlost', this.contextLost);
     canvas.addEventListener('webglcontextrestored', this.contextRestored);
@@ -77,6 +81,17 @@ export class Surface {
     this.invalidate();
   }
 
+  observeVisibility(target: HTMLElement | null) {
+    if (target === this.visibilityTarget) return;
+    this.intersection.disconnect();
+    this.intersection.takeRecords();
+    this.visibilityTarget = target;
+    this.visible = false;
+    delete this.canvas.dataset.ready;
+    this.pause();
+    if (target) this.intersection.observe(target);
+  }
+
   invalidate() {
     this.dirty = true;
     this.schedule();
@@ -87,6 +102,7 @@ export class Surface {
     this.renderer.setViewport(view.x, y, view.width, view.height);
     this.renderer.setScissor(view.x, y, view.width, view.height);
     this.renderer.render(scene, camera);
+    if (!this.canvas.dataset.ready) this.canvas.dataset.ready = 'true';
   }
 
   private contextLost = () => {
@@ -167,7 +183,6 @@ export class Surface {
     this.renderer.setScissorTest(true);
     this.dirty = false;
     const animating = this.draw(this, this.time, delta, { x: 0, y: 0, width: this.width, height: this.height });
-    if (!this.canvas.dataset.ready) this.canvas.dataset.ready = 'true';
     const duration = now - this.windowStart;
     if (duration >= 1000) {
       const fps = this.count * 1000 / duration;

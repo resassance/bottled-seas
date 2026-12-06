@@ -18,8 +18,9 @@ async function initialize(canvas: HTMLCanvasElement, settings: Settings, report:
   const scene = new BattleScene();
   return {
     update({ views, featured }: Frame, next: Settings) {
-      surface.configure(next);
       scene.update(views, next, featured);
+      surface.observeVisibility(views.find(({ rect }) => rect)?.rect ?? null);
+      surface.configure(next);
     },
     dispose() {
       scene.dispose();
