@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, Ref } from 'react';
 import {
   Anchor, ArrowRight, Compass, Crosshair, Dice5, Flame, RotateCcw, RotateCw, Shell, ShipWheel,
@@ -76,7 +76,7 @@ function countRemaining(board: Board) {
 }
 
 function BattleBoard({ id, title, size, shots, visibleShips, count, fleetCount, gridRef, interactive, setup = false,
-  selectedId, preview, marks, canSelect, onPreview, onCell }: {
+  focusMemory, selectedId, preview, marks, canSelect, onPreview, onCell }: {
     id: Side;
     title: string;
     size: number;
@@ -87,6 +87,7 @@ function BattleBoard({ id, title, size, shots, visibleShips, count, fleetCount, 
     gridRef: Ref<HTMLDivElement>;
     interactive: boolean;
     setup?: boolean;
+    focusMemory: Record<Side, number>;
     selectedId?: number;
     preview?: Preview | null;
     marks?: Map<number, BoardMark>;
@@ -94,7 +95,7 @@ function BattleBoard({ id, title, size, shots, visibleShips, count, fleetCount, 
     onPreview?: (cell: Cell | null) => void;
     onCell: (cell: Cell) => void;
   }) {
-  const [focus, setFocus] = useState(0);
+  const [focus, setFocus] = useState(() => focusMemory[id]);
   const cellRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const columns = COLUMNS.slice(0, size);
   const rows = ROWS.slice(0, size);
@@ -165,6 +166,7 @@ function BattleBoard({ id, title, size, shots, visibleShips, count, fleetCount, 
                 onClick={() => { if (available) onCell(cell); }}
                 onPointerEnter={event => { if (event.pointerType === 'mouse') onPreview?.(cell); }}
                 onFocus={event => {
+                  focusMemory[id] = index;
                   setFocus(index);
                   if (event.currentTarget.matches(':focus-visible')) onPreview?.(cell);
                 }}
@@ -242,6 +244,9 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
   const [reward, setReward] = useState<BattleReward | null>(null);
   const [ownRect, setOwnRect] = useState<HTMLDivElement | null>(null);
   const [enemyRect, setEnemyRect] = useState<HTMLDivElement | null>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const focusMemory = useRef<Record<Side, number>>({ player: 0, enemy: 0 });
+  const focusAfterStart = useRef(false);
   const completed = useRef(false);
   const heardEvents = useRef(remote?.events.length ?? 0);
   const resultRef = useRef<HTMLElement | null>(null);
@@ -272,6 +277,20 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
   const ownShips = match?.player.ships ?? online?.room.self.ships ?? placement;
   const selectedAbility = activeAbility === null ? null : ABILITIES[loadout.ships[activeAbility]];
   const abilitySide: Side = selectedAbility === 'decoy' ? 'player' : 'enemy';
+  const aimingGrid = abilitySide === 'player' ? ownRect : enemyRect;
+  useLayoutEffect(() => {
+    if (!focusAfterStart.current || !enemyRect?.isConnected) return;
+    focusAfterStart.current = false;
+    enemyRect.querySelector<HTMLButtonElement>('.battle-cell[tabindex="0"]')?.focus();
+  }, [enemyRect]);
+  useLayoutEffect(() => {
+    if (activeAbility === null || !aimingGrid?.isConnected) return;
+    const { top, bottom } = aimingGrid.getBoundingClientRect();
+    const bottomInset = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+    if (top < 0 || bottom > window.innerHeight - bottomInset) {
+      workspaceRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [activeAbility, aimingGrid]);
   const visibleEnemy = useMemo(() => enemyBoard.ships.filter(ship => isSunk(enemyBoard, ship)), [enemyBoard]);
   const enemyShots = useMemo(() => enemyBoard.shots.map((shot) =>
     shot.result === 'hit' ? { cell: shot.cell, result: shot.result } : shot), [enemyBoard.shots]);
@@ -500,7 +519,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
     setHint('Корабль снят с поля. Выберите для него новую клетку.');
   }
 
-  function startMatch() {
+  function startMatch(fromKeyboard: boolean) {
     if (!canPlaceShips || !canSend || deckMismatch || placement.length !== fleet.length) return;
     setHovered(null);
     setReward(null);
@@ -524,6 +543,8 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
     } else {
       setSession({ match: createMatch(placement), log: [] });
     }
+    focusMemory.current.enemy = 0;
+    focusAfterStart.current = fromKeyboard;
     window.scrollTo(0, 0);
   }
 
@@ -584,7 +605,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
           : playerVisible ? 'Для выстрела откройте вражеские воды.' : mission?.tutorialHint ?? 'Выберите клетку.'}</span>
       </div>}
 
-      <div className="battle-workspace">
+      <div className="battle-workspace" ref={workspaceRef}>
         {match && <div className="battle-switch" role="group" aria-label="Показать поле">
           <button type="button" aria-pressed={!playerVisible} aria-controls="battle-current-board" onClick={() => openBoard('enemy')}>
             <Crosshair size={16} aria-hidden="true" />
@@ -600,12 +621,12 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
         <div className="battle-waters" id="battle-current-board">
           <BattleSea views={views} />
           {playerVisible ? <BattleBoard key="player" id="player" title="Ваш флот" size={size} shots={ownBoard.shots} visibleShips={ownShips}
-            count={match ? countRemaining(ownBoard) : ownShips.length} fleetCount={fleet.length} gridRef={setOwnRect}
+            count={match ? countRemaining(ownBoard) : ownShips.length} fleetCount={fleet.length} gridRef={setOwnRect} focusMemory={focusMemory.current}
             interactive={canPlaceShips || Boolean(targeting)} setup={!match} selectedId={canPlaceShips ? selectedId : undefined} marks={marks}
             preview={match ? abilityPreview : preview} canSelect={targeting ? canAim : undefined}
             onPreview={canPlaceShips || targeting ? setHovered : undefined} onCell={match ? (cell) => useCell('player', cell) : placeOrSelect} /> :
             <BattleBoard key="enemy" id="enemy" title="Вражеские воды" size={size} shots={enemyShots}
-              visibleShips={visibleEnemy} count={enemyRemaining} fleetCount={enemyTotal} gridRef={setEnemyRect}
+              visibleShips={visibleEnemy} count={enemyRemaining} fleetCount={enemyTotal} gridRef={setEnemyRect} focusMemory={focusMemory.current}
               interactive={canAct} marks={marks} preview={abilityPreview}
               canSelect={targeting ? canAim : undefined} onPreview={targeting ? setHovered : undefined}
               onCell={(cell) => useCell('enemy', cell)} />}
@@ -625,7 +646,7 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
               <Dice5 size={18} aria-hidden="true" /> Авторасстановка
             </button>
             <button type="button" className="button primary"
-              disabled={!canPlaceShips || !canSend || deckMismatch || placement.length !== fleet.length} onClick={startMatch}>
+              disabled={!canPlaceShips || !canSend || deckMismatch || placement.length !== fleet.length} onClick={event => startMatch(event.detail === 0)}>
               <Swords size={19} aria-hidden="true" /> {online ? 'Флот готов' : 'Начать бой'}
             </button>
           </div>
