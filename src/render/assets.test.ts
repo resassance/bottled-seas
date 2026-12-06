@@ -92,3 +92,26 @@ test('the regatta sloop preserves its slender hull and tall sail in both views',
     assets.dispose();
   }
 });
+
+test('the steam parade prize keeps a wide, low silhouette and stays out of regular bot draws', () => {
+  const prize = SHIP_CATALOG.find(({ id }) => id === 'lagoon-waltz');
+  assert.ok(prize);
+  assert.equal(prize.length, 2);
+  assert.equal(ABILITIES[prize.id], 'sonar');
+  assert.ok(validateLoadout({ ships: ['rowboat', prize.id, 'galleon'], equipment: 'compass' }));
+  const assets = new ShipAssets();
+  try {
+    for (const detail of ['full', 'board'] as const) {
+      const paddler = assets.createShip(prize.id, detail).geometry.boundingBox!;
+      const launch = assets.createShip('launch', detail).geometry.boundingBox!;
+      const sloop = assets.createShip('free-breeze', detail).geometry.boundingBox!;
+      assert.ok(paddler.max.z - paddler.min.z > launch.max.z - launch.min.z + .12);
+      assert.ok(paddler.max.y < sloop.max.y);
+    }
+    for (let index = 0; index < 60; index++) {
+      assert.ok(!chooseOpponentLoadout(DEFAULT_LOADOUT, () => index / 60).ships.includes(prize.id));
+    }
+  } finally {
+    assets.dispose();
+  }
+});

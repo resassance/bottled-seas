@@ -1,8 +1,8 @@
 import type { ShipModel } from '../render/catalog.ts';
 import { createFleetMatch } from './classic.ts';
-import type { Difficulty, Match, Ship } from './classic.ts';
+import type { Difficulty, Match, Ship, Side } from './classic.ts';
 
-export type CollectionEventId = 'lantern-festival' | 'white-sails';
+export type CollectionEventId = 'lantern-festival' | 'white-sails' | 'steam-parade';
 
 export type CollectionEvent = {
   id: CollectionEventId;
@@ -14,6 +14,7 @@ export type CollectionEvent = {
   fleet: number[];
   enemy: Ship[];
   difficulty: Difficulty;
+  first: Side;
   turnRule: NonNullable<Match['turnRule']>;
   reward: ShipModel;
 };
@@ -39,6 +40,7 @@ export const COLLECTION_EVENTS: CollectionEvent[] = [
       { id: 2, length: 1, start: { row: 5, col: 5 }, orientation: 'horizontal' },
     ],
     difficulty: 'relaxed',
+    first: 'player',
     turnRule: 'alternate',
     reward: 'lantern-skiff',
   },
@@ -57,8 +59,28 @@ export const COLLECTION_EVENTS: CollectionEvent[] = [
       { id: 3, length: 1, start: { row: 6, col: 6 }, orientation: 'horizontal' },
     ],
     difficulty: 'relaxed',
+    first: 'player',
     turnRule: 'after-sink',
     reward: 'free-breeze',
+  },
+  {
+    id: 'steam-parade',
+    title: 'Парад пароходов',
+    location: 'Солнечный док',
+    description: 'У причала ждут пароходы с цветными флагами. Перед выходом в лагуну капитан Эмиль приглашает на дружескую дуэль.',
+    opponent: 'Капитан Эмиль',
+    size: 8,
+    fleet: [4, 3, 2, 1],
+    enemy: [
+      { id: 0, length: 4, start: { row: 0, col: 2 }, orientation: 'horizontal' },
+      { id: 1, length: 3, start: { row: 2, col: 6 }, orientation: 'vertical' },
+      { id: 2, length: 2, start: { row: 5, col: 2 }, orientation: 'horizontal' },
+      { id: 3, length: 1, start: { row: 7, col: 5 }, orientation: 'horizontal' },
+    ],
+    difficulty: 'tactical',
+    first: 'enemy',
+    turnRule: 'after-sink',
+    reward: 'lagoon-waltz',
   },
 ];
 
@@ -67,7 +89,11 @@ export function findCollectionEvent(id: string): CollectionEvent | undefined {
 }
 
 export function startCollectionEvent(event: CollectionEvent, placement: Ship[]): Match {
-  return { ...createFleetMatch(placement, event.fleet, event.enemy, event.fleet, event.size), turnRule: event.turnRule };
+  return {
+    ...createFleetMatch(placement, event.fleet, event.enemy, event.fleet, event.size),
+    turn: event.first,
+    turnRule: event.turnRule,
+  };
 }
 
 export function normalizeEventProgress(value: unknown): CollectionEventId[] {

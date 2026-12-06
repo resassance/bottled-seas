@@ -225,12 +225,109 @@ function paintRegatta(canvas: HTMLCanvasElement) {
   }
 }
 
+function paddleSteamer(context: CanvasRenderingContext2D, x: number, y: number, scale: number) {
+  context.save();
+  context.translate(x, y);
+  context.scale(scale, scale);
+  context.fillStyle = '#226a7b65';
+  context.fillRect(-62, 20, 132, 3);
+  context.fillRect(-43, 25, 86, 2);
+  polygon(context, '#264a53', [[-65, -2], [-48, -7], [46, -7], [70, -13], [61, 2], [42, 15], [-46, 15], [-59, 7]]);
+  polygon(context, '#3a7375', [[-65, -2], [-47, 1], [43, 1], [70, -13], [60, 0], [40, 7], [-48, 7]]);
+  polygon(context, '#ebc389', [[-65, -2], [-46, -10], [44, -10], [70, -13], [51, -3], [-47, 1]]);
+  block(context, -37, -36, 64, 25, 11, ['#fff0c1', '#f0d69e', '#bb9e78']);
+  block(context, -41, -40, 71, 5, 13, ['#b6cbbb', '#57797a', '#47696d']);
+  context.fillStyle = '#43666a';
+  for (const offset of [-28, -12, 4, 20]) context.fillRect(offset, -30, 8, 11);
+  block(context, 8, -66, 13, 25, 6, ['#e7b677', '#b27853', '#89563d']);
+  block(context, 6, -68, 17, 5, 7, ['#e9c588', '#8d5d42', '#744534']);
+  context.fillStyle = '#eee8cebc';
+  context.fillRect(14, -80, 15, 6);
+  context.fillRect(5, -87, 18, 7);
+  context.fillRect(-9, -95, 16, 7);
+  context.fillRect(-18, -102, 12, 7);
+
+  polygon(context, '#a85447', [[-14, -12], [13, -12], [13, -7], [20, -7], [20, 9], [15, 9], [15, 15],
+    [-16, 15], [-16, 10], [-21, 10], [-21, -7], [-14, -7]]);
+  context.fillStyle = '#673f41';
+  context.fillRect(-12, -7, 23, 17);
+  context.fillStyle = '#d18b60';
+  context.fillRect(-3, -10, 6, 23);
+  context.fillRect(-18, -1, 36, 5);
+  context.fillStyle = '#f3b982';
+  context.fillRect(-4, -2, 8, 7);
+  context.restore();
+}
+
+function paintSteamParade(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const sky = context.createLinearGradient(0, 0, 0, 124);
+  sky.addColorStop(0, '#52a8d5');
+  sky.addColorStop(1, '#bce4da');
+  context.fillStyle = sky;
+  context.fillRect(0, 0, width, 124);
+  context.fillStyle = '#fff1b4';
+  context.fillRect(485, 24, 32, 32);
+  block(context, 67, 47, 83, 10, 12, ['#fff5d8', '#e6f3e4', '#adcfd5']);
+  block(context, 82, 37, 43, 11, 11, ['#fffce7', '#eef4de', '#c3dad8']);
+  block(context, 301, 52, 73, 7, 9, ['#fff6de', '#e8f4e5', '#b9d9dc']);
+
+  const sea = context.createLinearGradient(0, 114, 0, height);
+  sea.addColorStop(0, '#397e9c');
+  sea.addColorStop(0.52, '#2d98a9');
+  sea.addColorStop(1, '#7bd0bc');
+  context.fillStyle = sea;
+  context.fillRect(0, 114, width, height - 114);
+  polygon(context, '#729f95', [[0, 114], [0, 92], [26, 92], [26, 87], [56, 87], [80, 98], [119, 100], [159, 114]]);
+  polygon(context, '#8bb5a5', [[320, 114], [359, 104], [392, 103], [421, 91], [449, 95], [473, 104], [498, 114]]);
+  polygon(context, '#81c5b7', [[0, 205], [58, 199], [110, 210], [165, 241], [191, 284], [0, 284]]);
+  polygon(context, '#9bd2b5', [[416, 178], [452, 153], [505, 143], [565, 142], [620, 151], [620, 284], [572, 274], [525, 229]]);
+  for (let index = 0; index < 42; index++) {
+    const x = (index * 103 + 23) % width;
+    const y = 119 + (index * 31) % 160;
+    context.fillStyle = x > 435 && x < 530 ? '#fce6a38c' : '#caf3db74';
+    context.fillRect(x, y, 14 + (index % 6) * 6, y > 193 ? 2 : 1);
+  }
+
+  const sand = ['#f8d79c', '#d7ad7d', '#b38c69'] as const;
+  const rock = ['#aab098', '#868f80', '#687c72'] as const;
+  const wood = ['#d9ae76', '#aa7c58', '#81654f'] as const;
+  polygon(context, '#f6d29b', [[0, 217], [57, 209], [101, 222], [140, 247], [170, 284], [0, 284]]);
+  block(context, 18, 207, 45, 30, 21, rock);
+  block(context, 27, 194, 37, 19, 16, ['#b6c97f', '#7f9b69', '#608775']);
+  block(context, 58, 236, 18, 19, 13, sand);
+  block(context, 82, 246, 19, 15, 9, rock);
+
+  polygon(context, '#f3d69d', [[437, 169], [480, 148], [546, 136], [620, 141], [620, 284], [584, 268], [531, 222]]);
+  block(context, 507, 149, 64, 26, 15, ['#f4e5b8', '#e0c695', '#bfa278']);
+  block(context, 503, 141, 73, 11, 18, ['#d38b68', '#b16552', '#915348']);
+  block(context, 521, 133, 44, 8, 12, ['#e5976e', '#c27659', '#9b5c4d']);
+  context.fillStyle = '#657c73';
+  for (const x of [516, 537, 558]) context.fillRect(x, 156, 8, 13);
+  block(context, 453, 185, 75, 13, 20, wood);
+  block(context, 450, 192, 8, 19, 5, wood);
+  block(context, 491, 188, 8, 17, 5, wood);
+  block(context, 580, 168, 38, 27, 23, ['#b5c989', '#809d6c', '#638778']);
+  context.fillStyle = '#80644e';
+  context.fillRect(487, 118, 3, 63);
+  polygon(context, '#cd765d', [[490, 118], [518, 122], [490, 130]]);
+
+  paddleSteamer(context, 358, 157, 0.52);
+  paddleSteamer(context, 224, 210, 1.12);
+}
+
+const harborPainters: Record<CollectionEventId, (canvas: HTMLCanvasElement) => void> = {
+  'lantern-festival': paintHarbor,
+  'white-sails': paintRegatta,
+  'steam-parade': paintSteamParade,
+};
+
 function EventHarbor({ event }: { event: CollectionEventId }) {
-  const isRegatta = event === 'white-sails';
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (canvas.current) (isRegatta ? paintRegatta : paintHarbor)(canvas.current);
-  }, [isRegatta]);
+    if (canvas.current) harborPainters[event](canvas.current);
+  }, [event]);
   return <div className="collection-event-harbor" data-event={event} aria-hidden="true">
     <canvas width={width} height={height} ref={canvas} />
   </div>;
@@ -262,7 +359,8 @@ export function CollectionEvents({ completed, selected, onSelect, onStart, onIns
           <h2 id={`event-title-${event.id}`}>{event.title}</h2>
           <p className="collection-event-description">{event.description}</p>
         </header>
-        <p className="collection-event-match">{event.opponent} · {event.size}×{event.size}</p>
+        <p className="collection-event-match">{event.opponent} · {event.size}×{event.size}
+          {event.first === 'enemy' && ' · Соперник ходит первым'}</p>
         <div className="collection-event-rule">
           <ArrowRightLeft size={19} aria-hidden="true" />
           <p>{TURN_RULE_TEXT[event.turnRule]}</p>

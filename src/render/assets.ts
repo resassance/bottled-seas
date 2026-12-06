@@ -44,6 +44,7 @@ const palettes: Record<ShipModel, Palette> = {
   'tea-junk': { ...timber, keel: '#443b30', hull: '#56634b', shadow: '#3e5247', trim: '#ebbf74', rig: '#754134', canvas: '#d6774f', canvasShade: '#ab4f43', flag: '#f6d396', glass: '#ffba82' },
   'lantern-skiff': { ...timber, keel: '#243b3c', hull: '#236f6b', shadow: '#174c50', trim: '#e7a855', rig: '#704535', canvas: '#f5e0b1', canvasShade: '#d5ab78', flag: '#a95536', glass: '#ffe080' },
   'free-breeze': { ...timber, keel: '#263454', hull: '#40567d', shadow: '#314365', trim: '#e4d4b2', deck: '#eccda0', deckShadow: '#cda77a', rig: '#805b4d', canvas: '#fcf1d2', canvasShade: '#d7e5db', flag: '#389cae' },
+  'lagoon-waltz': { ...timber, keel: '#253c40', hull: '#285660', shadow: '#213e46', trim: '#e1a473', deck: '#cb9768', deckShadow: '#a66d51', rig: '#ad6244', canvas: '#f8e7ba', canvasShade: '#d5c59d', flag: '#b85141', glass: '#5a918b' },
 };
 
 class VoxelModel {
@@ -594,6 +595,50 @@ function freeBreeze(model: VoxelModel, palette: Palette): void {
   for (let x = 4; x <= 20; x++) model.put(x, 30 - Math.floor((x - 4) * 23 / 16), 0, palette.rig);
 }
 
+function paddleWheel(model: VoxelModel, z: number, palette: Palette): void {
+  for (let row = -4; row <= 4; row++) {
+    for (let column = -4; column <= 4; column++) {
+      const radius = row * row + column * column;
+      const rim = radius >= 12 && radius <= 20;
+      const spoke = radius < 12 && (row === 0 || column === 0);
+      if (!rim && !spoke) continue;
+      const x = column * 2 - 4;
+      const y = row * 2 + 4;
+      const color = rim ? palette.flag : palette.rig;
+      model.box(x, y, z, 2, 2, 2, color);
+      model.box(x, y, z + 4, 2, 2, 2, color);
+      if (rim && (row === 0 || column === 0 || Math.abs(row) === Math.abs(column))) {
+        model.box(x, y, z + 2, 2, 2, 2, palette.trim);
+      }
+    }
+  }
+  model.box(-6, 2, z, 6, 6, 6, palette.rig);
+  model.box(-4, 4, z, 2, 2, 6, palette.trim);
+}
+
+function lagoonWaltz(model: VoxelModel, palette: Palette): void {
+  const hull = { rear: -22, bow: 21, beam: 7, depth: 5, deck: 3 };
+  makeHull(model, hull, palette);
+  cabin(model, -17, 4, 17, 4, 7, { ...palette, hull: palette.canvas, deckShadow: palette.canvasShade });
+  for (const z of [-5, 5]) {
+    for (const x of [-14, -10, -6, -2]) model.box(x, 6, z, 2, 3, 1, palette.glass);
+  }
+  model.box(-13, 13, -3, 9, 1, 7, palette.canvas);
+  model.box(-22, 4, -3, 4, 2, 7, palette.deckShadow);
+  model.box(1, 4, -4, 11, 3, 9, palette.shadow);
+  model.box(2, 7, -3, 9, 1, 7, palette.trim);
+  model.box(4, 8, -2, 5, 14, 5, palette.rig);
+  model.box(3, 11, -3, 7, 2, 7, palette.trim);
+  model.box(3, 21, -3, 7, 3, 7, palette.shadow);
+  model.box(4, 23, -2, 5, 1, 5, palette.rig);
+  model.box(5, 23, -1, 3, 1, 3, palette.keel);
+  model.box(14, 4, -3, 4, 2, 7, palette.deckShadow);
+  lantern(model, 18, 4, 0, palette);
+  model.box(-5, 4, -10, 4, 2, 20, palette.rig);
+  paddleWheel(model, -16, palette);
+  paddleWheel(model, 10, palette);
+}
+
 const builders: Record<ShipModel, (model: VoxelModel, palette: Palette) => void> = {
   rowboat,
   launch,
@@ -608,6 +653,7 @@ const builders: Record<ShipModel, (model: VoxelModel, palette: Palette) => void>
   'tea-junk': teaJunk,
   'lantern-skiff': lanternSkiff,
   'free-breeze': freeBreeze,
+  'lagoon-waltz': lagoonWaltz,
 };
 
 export class ShipAssets {

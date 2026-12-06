@@ -100,6 +100,22 @@ test('the regatta uses a legal 7×7 board and hands over the turn on a sink or a
   assert.equal(match.turn, 'enemy');
 });
 
+test('the steam parade opens with the tactical captain on an 8×8 board', () => {
+  const parade = findCollectionEvent('steam-parade');
+  assert.ok(parade);
+  assert.equal(parade.reward, 'lagoon-waltz');
+  assert.equal(parade.difficulty, 'tactical');
+  assert.equal(parade.turnRule, 'after-sink');
+  let match = startCollectionEvent(parade, parade.enemy);
+  assert.equal(match.size, 8);
+  assert.equal(match.turn, 'enemy');
+  const single = parade.enemy.find(ship => ship.length === 1)!;
+  match = fire(match, 'enemy', single.start);
+  assert.equal(match.player.shots.at(-1)?.result, 'sunk');
+  assert.equal(match.turn, 'player');
+  assert.equal(match.winner, null);
+});
+
 test('the regatta ends as soon as either captain sinks the last ship', () => {
   const regatta = findCollectionEvent('white-sails')!;
   for (const captain of ['player', 'enemy'] as const) {

@@ -550,7 +550,9 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
       {rival && !match && <p className="battle-placement-hint">
         {rival.first === 'enemy' ? 'Соперник ходит первым.' : 'Вы ходите первым.'} {rival.tactics}
       </p>}
-      {turnRule && !match && <p className="battle-placement-hint">{TURN_RULE_TEXT[turnRule]}</p>}
+      {turnRule && !match && <p className="battle-placement-hint">
+        {collectionEvent?.first === 'enemy' && 'Соперник ходит первым. '}{TURN_RULE_TEXT[turnRule]}
+      </p>}
       {challenge && <div className="battle-challenge-info">
         <p role="status"><strong>Осталось выстрелов</strong> {challenge.shotLimit - spentShots} из {challenge.shotLimit}</p>
         <p>{challenge.hint}</p>

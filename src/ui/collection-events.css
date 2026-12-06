@@ -12,7 +12,7 @@
 
 .collection-event-picker {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -22,6 +22,7 @@
   padding: 6px 8px;
   font-size: 12px;
   line-height: 1.2;
+  overflow-wrap: anywhere;
   text-align: center;
 }
 
@@ -51,6 +52,11 @@
 .collection-event-harbor[data-event='white-sails'] {
   border-color: #789c92;
   background: linear-gradient(180deg, #73bbce, #c6e4d3 37%, #338da9 38%, #66c3bc);
+}
+
+.collection-event-harbor[data-event='steam-parade'] {
+  border-color: #7da69d;
+  background: linear-gradient(180deg, #52a8d5, #bce4da 40%, #397e9c 41%, #7bd0bc);
 }
 
 .collection-event-harbor canvas {

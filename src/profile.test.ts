@@ -261,6 +261,21 @@ test('the regatta prize is earned once and reload restores both event rewards', 
   assert.equal(repeated.economy.pearls - restored.economy.pearls, 50);
 });
 
+test('the steam parade restores its reward beside older event prizes and grants one copy', () => {
+  const old = decodeProfile(JSON.stringify({ version: 1, events: ['lantern-festival', 'white-sails'] }));
+  const lost = finishCollectionEvent(old, 'steam-parade', false);
+  assert.ok(!lost.unlocked.includes('lagoon-waltz'));
+  const won = finishCollectionEvent(lost, 'steam-parade', true);
+  assert.deepEqual(won.events, ['lantern-festival', 'white-sails', 'steam-parade']);
+  const restored = decodeProfile(JSON.stringify({ ...won, unlocked: [] }));
+  for (const prize of ['lantern-skiff', 'free-breeze', 'lagoon-waltz'] as const) {
+    assert.ok(restored.unlocked.includes(prize));
+  }
+  const repeated = finishCollectionEvent(restored, 'steam-parade', true);
+  assert.equal(repeated.unlocked.filter(ship => ship === 'lagoon-waltz').length, 1);
+  assert.equal(repeated.economy.pearls - restored.economy.pearls, 50);
+});
+
 test('captain duels track first victories separately without duplicating bonuses', () => {
   const initial = decodeProfile(null);
   assert.deepEqual(initial.rivals, []);
