@@ -242,12 +242,7 @@ function botAttackTarget(state: ExpandedMatch, side: Side, knowledge: Board, dif
       const found = state.events.slice(scanIndex + 1).some(event => event.side === side && event.shots.some(shot =>
         shot.result !== 'miss' && area.some(cell => sameCell(cell, shot.cell)),
       ))
-      if (!found) {
-        const outside: Shot[] = coordinates.filter(cell => !area.some(target => sameCell(target, cell)))
-          .map(cell => ({ cell, result: 'miss' }))
-        const target = botTarget({ ships: [], shots: [...knowledge.shots, ...outside] }, difficulty, rng)
-        if (target) return target
-      }
+      if (!found) return botTarget(knowledge, difficulty, rng, BOARD_SIZE, { searchArea: area })
     }
   }
   return botTarget(knowledge, difficulty, rng)

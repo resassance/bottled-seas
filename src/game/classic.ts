@@ -8,6 +8,7 @@ export type Difficulty = 'relaxed' | 'tactical'
 export type Board = { ships: Ship[]; shots: Shot[] }
 export type Match = { player: Board; enemy: Board; turn: Side; winner: Side | null; size?: number; turnRule?: 'alternate' | 'after-sink' }
 type Placement = Omit<Ship, 'id'>
+type BotHints = { fleet?: readonly number[]; searchArea?: readonly Cell[] }
 
 export const BOARD_SIZE = 10
 export const FLEET: number[] = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1]
@@ -38,7 +39,7 @@ function touches(left: Cell, right: Cell): boolean {
   return Math.abs(left.row - right.row) <= 1 && Math.abs(left.col - right.col) <= 1
 }
 
-export function shipCells({ start, orientation, length }: Ship): Cell[] {
+export function shipCells({ start, orientation, length }: Placement): Cell[] {
   return Array.from({ length }, (_, offset) => ({
     row: start.row + (orientation === 'vertical' ? offset : 0),
     col: start.col + (orientation === 'horizontal' ? offset : 0),
@@ -209,13 +210,30 @@ function hitGroups(shots: Shot[], size: number): Shot[][] {
   return groups
 }
 
-function tacticalCells(open: Cell[], shots: Shot[], size: number): Cell[] {
+function fittingCells(open: Cell[], length: number, size: number): Cell[] {
+  const available = new Set(open.map(cell => cellIndex(cell, size)))
+  const fitting = new Set<number>()
+  const cached = size === BOARD_SIZE ? placementsByLength.get(length) : undefined
+  for (const placement of cached ?? placementOptions(length, size)) {
+    const cells = shipCells(placement).map(cell => cellIndex(cell, size))
+    if (cells.every(index => available.has(index))) {
+      for (const index of cells) fitting.add(index)
+    }
+  }
+  return open.filter(cell => fitting.has(cellIndex(cell, size)))
+}
+
+function tacticalCells(open: Cell[], shots: Shot[], size: number, { fleet, searchArea }: BotHints): Cell[] {
   const sunkCells: Cell[] = []
   const targets = new Set<number>()
+  const remaining = [...(fleet ?? [])]
   for (const group of hitGroups(shots, size)) {
     const cells = group.map(shot => shot.cell)
     if (group.some(shot => shot.result === 'sunk')) {
       sunkCells.push(...cells)
+      const index = remaining.indexOf(cells.length)
+      if (index >= 0) remaining.splice(index, 1)
+      else remaining.length = 0
       continue
     }
 
@@ -233,15 +251,25 @@ function tacticalCells(open: Cell[], shots: Shot[], size: number): Cell[] {
 
   const possible = open.filter(cell => !sunkCells.some(sunk => touches(cell, sunk)))
   const following = possible.filter(cell => targets.has(cellIndex(cell, size)))
-  return following.length > 0 ? following : possible
+  if (following.length) return following
+  const minimumLength = remaining.length ? Math.min(...remaining) : 1
+  const fitting = minimumLength > 1 && minimumLength <= size ? fittingCells(possible, minimumLength, size) : possible
+  const hunt = fitting.length ? fitting : possible
+  if (searchArea?.length) {
+    const area = new Set(searchArea.map(cell => cellIndex(cell, size)))
+    const nearby = hunt.filter(cell => area.has(cellIndex(cell, size)))
+    if (nearby.length) return nearby
+  }
+  return hunt
 }
 
-export function botTarget(board: Board, difficulty: Difficulty, rng: () => number = Math.random, size = BOARD_SIZE): Cell | null {
+export function botTarget(board: Board, difficulty: Difficulty, rng: () => number = Math.random, size = BOARD_SIZE,
+  hints: BotHints = {}): Cell | null {
   if (!validSize(size)) return null
   const tried = new Set(board.shots.map(shot => cellIndex(shot.cell, size)))
   const cells = size === BOARD_SIZE ? boardCells : gridCells(size)
   const open = cells.filter(cell => !tried.has(cellIndex(cell, size)))
-  const candidates = difficulty === 'tactical' ? tacticalCells(open, board.shots, size) : open
+  const candidates = difficulty === 'tactical' ? tacticalCells(open, board.shots, size, hints) : open
   const choice = candidates[Math.floor(rng() * candidates.length)]
   return choice ? { ...choice } : null
 }

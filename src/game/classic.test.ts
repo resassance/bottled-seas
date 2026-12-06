@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  FLEET,
   botTarget,
   canPlace,
   createMatch,
@@ -162,6 +163,19 @@ test('tactical bot avoids the perimeter of a confirmed sunk ship', () => {
   assert.deepEqual(botTarget(board, 'tactical', () => 0), { row: 0, col: 3 })
 })
 
+test('tactical bot skips isolated water only when a known ship cannot fit there', () => {
+  const board: Board = { ships: [], shots: [
+    { cell: { row: 4, col: 4 }, result: 'sunk' },
+    { cell: { row: 0, col: 1 }, result: 'miss' },
+    { cell: { row: 1, col: 0 }, result: 'miss' },
+  ] }
+  const partlyUnknownFleet = { fleet: [2, 1, 1] }
+  const oneShipLeft = { fleet: [2, 1] }
+  assert.deepEqual(botTarget(board, 'tactical', () => 0, 5, partlyUnknownFleet), { row: 0, col: 0 })
+  assert.deepEqual(botTarget(board, 'relaxed', () => 0, 5, oneShipLeft), { row: 0, col: 0 })
+  assert.deepEqual(botTarget(board, 'tactical', () => 0, 5, oneShipLeft), { row: 0, col: 2 })
+})
+
 test('matches between the two bot modes produce a winner without rejected shots', () => {
   for (let seed = 0; seed < 12; seed++) {
     const rng = random(seed)
@@ -170,7 +184,7 @@ test('matches between the two bot modes produce a winner without rejected shots'
     for (let actions = 0; actions < 200 && !match.winner; actions++) {
       const opponent = match.turn === 'player' ? 'enemy' : 'player'
       const difficulty = opponent === 'enemy' ? 'relaxed' : 'tactical'
-      const target = botTarget(match[opponent], difficulty, rng)
+      const target = botTarget(match[opponent], difficulty, rng, undefined, { fleet: FLEET })
       assert.ok(target)
       const updated = fire(match, match.turn, target)
       assert.notEqual(updated, match)

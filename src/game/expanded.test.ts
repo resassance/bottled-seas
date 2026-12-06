@@ -216,6 +216,34 @@ test('bot ignores hidden opposing formations and traps and excludes its own sona
   assert.deepEqual(action, { kind: 'shot', cell: { row: 0, col: 2 } })
 })
 
+function positiveSonarTurn() {
+  const scanned = ability(create(), 'player', 0, { row: 7, col: 5 })
+  assert.equal(scanned.events.at(-1)?.detected, true)
+  const signaled = ability(scanned, 'player', 1, { row: 0, col: 8 })
+  const barraged = ability(signaled, 'player', 2, { row: 2, col: 0 })
+  return passToPlayer(barraged)
+}
+
+test('tactical bot finishes a confirmed line before searching a positive sonar sector', () => {
+  const firstHit = shot(positiveSonarTurn(), 'player', { row: 4, col: 2 })
+  const secondHit = shot(firstHit, 'player', { row: 4, col: 3 })
+  const miss = shot(secondHit, 'player', { row: 4, col: 1 })
+  const turn = shot(miss, 'enemy', { row: 9, col: 8 })
+
+  const action = expandedBotAction(turn, 'tactical', () => 0)
+  assert.ok(action)
+  assert.deepEqual(action, { kind: 'shot', cell: { row: 4, col: 4 } })
+  const next = applyExpandedAction(turn, 'player', action)
+  assert.equal(next.events.at(-1)?.shots[0]?.result, 'sunk')
+})
+
+test('tactical bot searches a positive sonar sector without a damaged ship to finish', () => {
+  const action = expandedBotAction(positiveSonarTurn(), 'tactical', () => 0)
+  assert.ok(action?.kind === 'shot')
+  assert.ok(action.cell.row >= 6 && action.cell.row <= 8)
+  assert.ok(action.cell.col >= 4 && action.cell.col <= 6)
+})
+
 test('both bot difficulties complete matches without an invalid action', () => {
   const winners = new Set<Side>()
   for (let seed = 0; seed < 10; seed++) {

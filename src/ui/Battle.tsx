@@ -342,12 +342,12 @@ export function Battle({ expanded, mission, expedition, collectionEvent, challen
         const action = expandedBotAction(session.expanded, difficulty);
         if (action) takeAction(session, 'enemy', action);
       } else {
-        const cell = botTarget(session.match.player, difficulty, undefined, size);
+        const cell = botTarget(session.match.player, difficulty, undefined, size, { fleet });
         if (cell) takeAction(session, 'enemy', { kind: 'shot', cell });
       }
     }, motion ? 740 : 230);
     return () => window.clearTimeout(timer);
-  }, [difficulty, motion, session, size, takeAction]);
+  }, [difficulty, fleet, motion, session, size, takeAction]);
 
   useEffect(() => {
     if (!winner || completed.current) return;
